@@ -1,0 +1,52 @@
+experiment:
+  name: ran_impairment_survival_v0
+  seed: 1
+  num_seeds: 5
+
+data:
+  tracks:
+    - raida_2020
+    - raca_4g
+    - raca_5g
+    - telecomts
+    - lumos5g
+    - basit_mass2024
+    - coloran
+    - live_pm_dataset_01
+  never_pool: true
+  horizon_seconds: [1, 2, 5, 10, 20]
+  window_seconds: [5, 10, 30]
+
+model:
+  z_dim: 16
+  encoder_hidden: 128
+  encoder_layers: 2
+  dropout: 0.1
+  capacity_envelope: soft_bounded  # one of: unconstrained, soft_bounded, prb_oracle
+  prior_beta: 0.1
+  lupi_weight: 1.0
+  physics_weight: 0.3
+  monotonic_softness: 1.0
+
+survival:
+  taxonomy_states:
+    - normal
+    - sustained_degradation
+    - inter_rat_transition
+    - blackout
+    - right_censored
+  competing_risks: true
+  semi_markov: true
+  weibull_discrete: true
+
+splitting:
+  outer_folds: 5
+  outer_groupby: trace
+  purge_gap_seconds: 30
+  non_overlapping_blocks: true
+
+logging:
+  runs_dir: runs
+  checkpoints_dir: checkpoints
+  tensorboard: false
+  wandb: false

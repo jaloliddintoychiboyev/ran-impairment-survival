@@ -1,0 +1,61 @@
+\section{Introduction}
+\label{sec:introduction}
+
+Early warning of cellular KPI degradation is a prerequisite for autonomous
+fault recovery, proactive handover, and user-facing quality-of-experience
+protection. Prior work on UE-side prediction treats degradation as a
+binary onset task with throughput and radio-layer features and reports
+area-under-curve metrics on filtered single-RAT sequences
+\cite{raca2018,cilino2022proactive}. Three structural limitations remain
+open, and together they cap the achievable predictability.
+
+\paragraph{Partial observability of cell load.} UE-side KPIs do not directly
+observe base-station PRB utilization, scheduler policy, or active-user
+count. Raida \emph{et al.} \cite{raida2018,raida2020} showed that active
+downlink RSRQ is confounded with transport and application throttling, so
+any predictor that treats observed RSRQ dips as evidence of cell load
+suffers an identifiability error.
+
+\paragraph{Filtering of RAT-fallback events.} Standard preprocessing drops
+non-LTE samples, discarding roughly 30\% of the Raca~4G trace
+\cite{raca2018} along with the most informative degradation events. These
+events correspond to inter-RAT fallbacks and black-outs that early-warning
+systems most need to anticipate.
+
+\paragraph{Lack of a principled soft capacity envelope.} Deep sequence
+baselines are allowed to predict throughput values that exceed the
+physical carrier bandwidth capacity. This violates 3GPP~TS 38.306 bounds
+and inflates predictability metrics in low-load regimes.
+
+\subsection{Our Contribution}
+This paper makes four contributions:
+\begin{enumerate}
+    \item \textbf{Predictability ceiling.} A systematic predictability and
+    conflicting-sequence audit across horizons $H \in \{1, 2, 5, 10, 20\}$~s,
+    windows, and feature groups, extended with
+    ARE95 and PARE10 metrics from~\cite{basit2024predictability}.
+    \item \textbf{LUPI variational state-space model.} A teacher-student
+    privileged-information state-space model with stop-gradient
+    distillation, modeling a composite latent impairment state
+    $z_t \in (0, 1)$ with a 3GPP~TS~38.306-anchored monotonic soft
+    capacity regularizer tested in a three-way ablation (unconstrained,
+    soft-bounded, PRB-oracle).
+    \item \textbf{Multi-state inter-RAT survival.} An exact discrete-time
+    interval-censored competing-risks head and a semi-Markov transition
+    head are trained jointly. The five-state taxonomy (Normal, Sustained
+    in-RAT degradation, Inter-RAT transition, Black-out, Right-censored)
+    is retained during preprocessing instead of being filtered out.
+    \item \textbf{Strict multi-dataset evaluation.} Real operational LTE
+    with PRB ground truth, dual-sided 5G at 100~ms resolution, commercial
+    multi-RAT drive tests, and emulated O-RAN scheduler control are
+    evaluated on strictly separated tracks, never pooled into a single
+    number.
+\end{enumerate}
+
+\subsection{Organization}
+Section~\ref{sec:related_work} surveys related work.
+Section~\ref{sec:formulation} introduces the formulation.
+Section~\ref{sec:methodology} presents the LUPI variational state-space
+model and the multi-state survival heads. Section~\ref{sec:experiments}
+describes the experimental protocol, and Section~\ref{sec:conclusion}
+concludes.

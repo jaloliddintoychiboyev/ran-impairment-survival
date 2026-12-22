@@ -1,0 +1,57 @@
+\section{Problem Formulation}
+\label{sec:formulation}
+
+\subsection{Variables}
+Let $x_t \in \mathbb{R}^d$ denote UE observables at time $t$ (RSRP, RSRQ,
+SNR, CQI, mobility and handover indicators, context flags). Let
+$r_t \ge 0$ denote realized downlink throughput. Let $u_t \in [0, 1]$
+denote a privileged PRB-related telemetry channel available only during
+training (either from real operational logs such as the \texttt{pla.csv}
+and \texttt{pla\_prb.csv} tables of~\cite{raida2020} or from emulated
+O-RAN logs~\cite{polese2022coloran}), with a mask $m_t \in \{0, 1\}$ that
+is $1$ when $u_t$ is available.
+
+\subsection{Latent Impairment State}
+We posit a latent service-impairment state $z_t \in (0, 1)$ that increases
+with cell congestion, radio-layer impairment, and transport or application
+throttling, and that cannot be identified from UE observables alone under
+all traffic regimes. The transition prior is
+\begin{equation}
+    p_\theta(z_t \mid z_{t-1}, x_t),
+\end{equation}
+realized as a diagonal-covariance Gaussian in a logit parameterization,
+followed by the logistic squashing to $(0, 1)$.
+
+\subsection{Teacher and Student Posteriors}
+The privileged teacher is
+\begin{equation}
+    q_\omega^{\mathrm{T}}(z_t \mid z_{t-1}, x_t, r_{t-1}, u_t),
+\end{equation}
+and the deployable student is
+\begin{equation}
+    q_\phi^{\mathrm{S}}(z_t \mid z_{t-1}, x_t, r_{t-1}).
+\end{equation}
+
+\subsection{Five-State Event Taxonomy}
+Each time step belongs to exactly one of five states: Normal, Sustained
+in-RAT degradation, Inter-RAT transition, Black-out, or Right-censored.
+Degradation and inter-RAT fallback are modeled as competing risks under
+discrete-time interval censoring with a resolution of 1~s. A multi-state
+semi-Markov model captures sequential degradation-to-fallback-to-black-out
+trajectories.
+
+\subsection{Research Questions}
+\begin{enumerate}
+    \item RQ1 (Predictability Ceiling): How much predictive gain over
+    radio thresholds originates from historical throughput, radio KPIs,
+    and context across lookback windows $W$ and horizons $H$, and where
+    do conflicting sample sequences bound predictability?
+    \item RQ2 (Impairment Identifiability vs.\ Cell Load): Under which
+    saturated regimes does latent $z_t$ track true PRB utilization, and
+    where is it only identifiable with privileged supervision?
+    \item RQ3 (LUPI Transfer Validity): Does privileged PRB supervision
+    improve commercial UE-side inference, or trigger negative transfer?
+    \item RQ4 (Multi-State Early Warning): How does retaining inter-RAT
+    fallbacks change risk estimates and early-warning lead times relative
+    to filtered binary in-RAT labels?
+\end{enumerate}

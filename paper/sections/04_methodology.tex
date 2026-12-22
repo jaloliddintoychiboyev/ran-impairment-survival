@@ -1,0 +1,56 @@
+\section{Methodology}
+\label{sec:methodology}
+
+\subsection{Objective}
+The training objective is
+\begin{equation}
+\begin{aligned}
+\mathcal{L} =\;& \mathcal{L}_{\mathrm{event}} \\
+    & + \beta\,\mathbb{E}_{q_\phi^{\mathrm{S}}}\!\left[\mathrm{KL}\!\left(q_\phi^{\mathrm{S}} \,\|\, p_\theta\right)\right] \\
+    & + m_t \lambda_{\mathrm{LUPI}}\,\mathrm{KL}\!\left(\mathrm{sg}[q_\omega^{\mathrm{T}}] \,\|\, q_\phi^{\mathrm{S}}\right) \\
+    & + m_t \lambda_u\,\mathbb{E}_{q_\omega^{\mathrm{T}}}\!\left[(z_t - u_t)^2\right] \\
+    & + \lambda_{\mathrm{phys}}\,\mathbb{E}_{q_\phi^{\mathrm{S}}}\!\left[\max(0,\, r_t - g_\psi(x_t, z_t))^2\right].
+\end{aligned}
+\end{equation}
+
+\subsection{Monotonic Soft Capacity Envelope}
+The function $g_\psi(x_t, z_t)$ is required to be monotonically
+non-increasing in $z_t$ and to be upper-bounded by the 3GPP~TS~38.306
+carrier ceiling. Monotonicity is enforced by passing $z_t$ through a
+negated softplus. An unconstrained variant and a PRB-oracle variant are
+included as upper and lower reference bounds.
+
+\subsection{Teacher-Student Distillation}
+During training, the privileged teacher $q_\omega^{\mathrm{T}}$ has
+access to $u_t$. The student $q_\phi^{\mathrm{S}}$ does not. The
+distillation term uses a stop-gradient on the teacher
+($\mathrm{sg}[\cdot]$) to prevent the student's objective from
+back-propagating into the teacher. At inference, only the student is used.
+
+\subsection{Multi-State Survival Heads}
+Let $\pi_t = (\pi_t^{\mathrm{deg}}, \pi_t^{\mathrm{fallback}},
+\pi_t^{\mathrm{blackout}})$ denote the discrete-time cause-specific
+hazards at time $t$, conditioned on the sampled $z_t$ and the student
+state. The interval-censored competing-risks likelihood is
+\begin{equation}
+    \mathcal{L}_{\mathrm{CR}} = -\sum_{i} \sum_{k} \log
+    \left[ \prod_{t=1}^{T_i^k - 1} (1 - \pi_{i,t}^{k}) \right]
+    \pi_{i,T_i^k}^{k, \delta_i^k}
+    (1 - \pi_{i,T_i^k}^{k})^{1 - \delta_i^k},
+\end{equation}
+where $T_i^k$ is the event time for subject $i$ and cause $k$, and
+$\delta_i^k \in \{0, 1\}$ indicates observation vs.\ right-censoring.
+The semi-Markov head parameterizes transition intensities between the
+five states with a discrete Weibull hazard family, enabling non-geometric
+sojourn-time distributions.
+
+\subsection{Event Objective}
+$\mathcal{L}_{\mathrm{event}}$ is the sum of the competing-risks
+likelihood $\mathcal{L}_{\mathrm{CR}}$ and the semi-Markov likelihood
+$\mathcal{L}_{\mathrm{SMM}}$ with a tunable weight.
+
+\subsection{Reconstruction Considerations}
+No raw observation reconstruction term is added to the objective, because
+reconstruction loss creates an incentive to encode throughput detail into
+$z_t$. Instead, $z_t$ is supervised only by the privileged PRB channel
+when it is available and by the physics bound through $g_\psi$.

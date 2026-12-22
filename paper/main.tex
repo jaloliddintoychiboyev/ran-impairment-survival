@@ -1,0 +1,72 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{cite}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\PENDING}[1]{\textcolor{red}{\textbf{[PENDING RUN: #1]}}}
+\newcommand{\TODO}[1]{\textcolor{orange}{\textbf{[TODO: #1]}}}
+
+\begin{document}
+
+\title{Physics-Bounded Latent Service-Impairment Filtering and Multi-State Inter-RAT Survival in Partially Observed Cellular Networks}
+
+\author{Jaloliddin~Toychiboyev,~\IEEEmembership{Student Member,~IEEE,}
+        Mahmudjon~A.~Sadikov,
+        and~\TODO{Co-authors / Faculty Advisor}%
+\thanks{J. Toychiboyev is with the School of Computing, New Uzbekistan University, Tashkent, Uzbekistan (e-mail: \TODO{email}).}%
+\thanks{M. A. Sadikov is with the Tashkent University of Information Technologies named after Muhammad al-Khwarizmi (TUIT), Tashkent, Uzbekistan (e-mail: \TODO{email}).}%
+\thanks{\TODO{Funding / grant acknowledgment.}}%
+\thanks{Manuscript received \TODO{date}; revised \TODO{date}.}}
+
+\markboth{IEEE Transactions on Network and Service Management (under review)}%
+{Toychiboyev \MakeLowercase{\textit{et al.}}: Physics-Bounded Latent Impairment Filtering and Multi-State Survival}
+
+\maketitle
+
+\begin{abstract}
+User-equipment (UE) side cellular Key Performance Indicators (KPIs) omit
+base-station scheduling state and cell load, which forces tabular predictors
+to lean on lagged throughput features and causes filtering to discard
+roughly 30\% of Radio Access Technology (RAT)-fallback degradations. We
+formulate degradation early warning as a partial-observability and
+multi-state survival problem. First, we establish empirical predictability
+limits and conflicting-sequence diagnostics across horizons, radio bins,
+and traffic-protocol regimes. Second, we introduce a teacher-student
+Learning Using Privileged Information (LUPI) variational state-space model
+that estimates a composite latent network-service impairment state
+$z_t \in (0, 1)$, regularized by a 3GPP TS 38.306 anchored monotonic soft
+capacity envelope. Third, we model sustained in-RAT degradation,
+inter-RAT transitions, and zero-throughput black-outs under 1-second
+interval censoring using both discrete-time competing-risks and
+multi-state semi-Markov likelihoods. We evaluate on strictly separated
+tracks spanning real operational LTE with PRB ground truth, dual-sided 5G
+with 100~ms resolution, and commercial multi-RAT drive tests.
+\PENDING{summary numbers across PR-AUC, calibrated Brier/ECE, ARE95,
+PARE10, and lead time at FAR $\le$ 1\% and 5\%.}
+\end{abstract}
+
+\begin{IEEEkeywords}
+Cellular KPI prediction, partial observability, latent state-space models,
+privileged information, competing risks, inter-RAT transition.
+\end{IEEEkeywords}
+
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_formulation}
+\input{sections/04_methodology}
+\input{sections/05_experiments}
+\input{sections/06_conclusion}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

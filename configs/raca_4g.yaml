@@ -1,0 +1,25 @@
+experiment:
+  name: ran_impairment_survival_raca_4g
+  seed: 1
+  num_seeds: 5
+
+data:
+  tracks:
+    - raca_4g
+  raca_4g:
+    operator_a_tcp: keep
+    operator_b_cap_switch: keep  # evaluated separately
+    exclude_non_lte: false        # retain RAT fallbacks for the multi-state head
+  horizon_seconds: [2, 5, 10]
+  window_seconds: [5, 10]
+
+model:
+  z_dim: 8
+  encoder_hidden: 64
+  capacity_envelope: soft_bounded
+  lupi_weight: 0.0   # no privileged PRB in Raca 4G; use for transfer-only studies
+
+splitting:
+  outer_folds: 5
+  outer_groupby: trace
+  purge_gap_seconds: 20

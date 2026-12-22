@@ -1,0 +1,72 @@
+\section{Experimental Protocol}
+\label{sec:experiments}
+
+\subsection{Datasets (Strictly Separated Tracks, Never Pooled)}
+\begin{itemize}
+    \item \textbf{Real LTE with PRB Ground Truth.} Raida \emph{et al.}
+    \cite{raida2020}: 90 hours, over 600{,}000 samples at 500~ms
+    resolution with \texttt{pla.csv} and \texttt{pla\_prb.csv} PRB
+    percentages.
+    \item \textbf{Real Dual-Sided 5G.} TelecomTS~\cite{telecomts2025}:
+    18 KPIs recorded from both base station and UE device at 100~ms
+    resolution, with a documented time-alignment offset between the two
+    streams.
+    \item \textbf{Commercial Mobile Multi-RAT.} Raca 4G~\cite{raca2018}
+    with 135 traces separating Op A TCP from Op B cap-switched TCP and
+    YouTube traffic, Raca 5G~\cite{raca2020} with 83 files and
+    approximately 188{,}000 samples, and Lumos5G~\cite{lumos5g2020}.
+    \item \textbf{Longitudinal Drive Test.} Basit \emph{et al.}
+    \cite{basit2024predictability}: more than 1{,}000 km across three
+    U.S.\ operators.
+    \item \textbf{Emulated O-RAN Scheduler Control.} ColO-RAN
+    \cite{polese2022coloran}.
+    \item \textbf{Macro Cell-Level PM Check.} Live PM Dataset\_01
+    (Zenodo 17815388, CC BY 4.0, 25 BS LTE 2100~MHz and NR 1800~MHz,
+    15-minute timestamps).
+\end{itemize}
+
+\subsection{Baselines}
+Operational threshold rules, EWMA and last-value, tuned logistic
+regression, random forest, XGBoost, LightGBM, TCN, GRU, LSTM-attention,
+PatchTST, iTransformer, frozen and adapted TimeRAN~\cite{panitsas2026timeran},
+RA-MAT~\cite{ramat2025}, Chronos-2 residuals from KAC~\cite{kac2026}, and
+DS-RAN-XAP~\cite{marantis2026dsranxap}. A PRB-oracle upper bound is
+included where PRB ground truth is available.
+
+\subsection{Splitting Protocol}
+Outer GroupKFold by independent trace and contiguous time blocks with a
+purge gap of at least $W + H$ seconds between train and test. Nested
+inner tuning for hyperparameter selection. Multi-seed reporting with
+trace-cluster bootstrap 95\% confidence intervals. Non-overlapping block
+sensitivity analysis.
+
+\subsection{Metrics}
+\begin{itemize}
+    \item Area under the precision-recall curve (PR-AUC) and ROC-AUC with
+    95\% confidence intervals.
+    \item Brier score and expected calibration error (ECE).
+    \item Average relative error at 95th percentile (ARE95) and peak
+    average relative error at the 10th percentile (PARE10), following
+    \cite{basit2024predictability}.
+    \item Early-warning lead time at False Alarm Rate $\le 1\%$ and $\le 5\%$.
+    \item Negative flip rate on repeated predictions over the same trace.
+    \item Faithfulness of SHAP attributions against ground-truth PRB
+    where available.
+\end{itemize}
+
+\subsection{Ablation and Diagnostic Studies}
+\begin{itemize}
+    \item \emph{Capacity envelope.} Unconstrained vs.\ soft-bounded vs.\
+    PRB-oracle $g_\psi$.
+    \item \emph{LUPI mask fraction.} Vary the fraction of training samples
+    with $m_t = 1$ from 100\% to 10\%.
+    \item \emph{Teacher architecture.} Swap the teacher's PRB encoder
+    between an identity, a learned embedding, and a one-step MLP.
+    \item \emph{Event taxonomy.} Compare the five-state model against the
+    filtered binary in-RAT label.
+    \item \emph{Transfer direction.} Train on Raida~2020 PRB-supervised
+    data and transfer to Raca commercial traces, and vice versa.
+\end{itemize}
+
+\PENDING{all numeric results. Tables will be populated once seeded runs
+complete.}
