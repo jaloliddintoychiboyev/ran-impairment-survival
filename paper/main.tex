@@ -1,16 +1,12 @@
-\documentclass[journal]{IEEEtran}
+\documentclass[runningheads]{llncs}
 
-\usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
 \usepackage{amsmath,amssymb,amsfonts}
-\usepackage{algorithmic}
 \usepackage{graphicx}
-\usepackage{textcomp}
-\usepackage{xcolor}
 \usepackage{booktabs}
-\usepackage{cite}
+\usepackage{xcolor}
 \usepackage{url}
-\usepackage[hidelinks]{hyperref}
 
 \newcommand{\PENDING}[1]{\textcolor{red}{\textbf{[PENDING RUN: #1]}}}
 \newcommand{\TODO}[1]{\textcolor{orange}{\textbf{[TODO: #1]}}}
@@ -19,16 +15,19 @@
 
 \title{Physics-Bounded Latent Service-Impairment Filtering and Multi-State Inter-RAT Survival in Partially Observed Cellular Networks}
 
-\author{Jaloliddin~Toychiboyev,~\IEEEmembership{Student Member,~IEEE,}
-        Mahmudjon~A.~Sadikov,
-        and~\TODO{Co-authors / Faculty Advisor}%
-\thanks{J. Toychiboyev is with the School of Computing, New Uzbekistan University, Tashkent, Uzbekistan (e-mail: \TODO{email}).}%
-\thanks{M. A. Sadikov is with the Tashkent University of Information Technologies named after Muhammad al-Khwarizmi (TUIT), Tashkent, Uzbekistan (e-mail: \TODO{email}).}%
-\thanks{\TODO{Funding / grant acknowledgment.}}%
-\thanks{Manuscript received \TODO{date}; revised \TODO{date}.}}
+\titlerunning{Physics-Bounded Latent Impairment and Multi-State Inter-RAT Survival}
 
-\markboth{IEEE Transactions on Network and Service Management (under review)}%
-{Toychiboyev \MakeLowercase{\textit{et al.}}: Physics-Bounded Latent Impairment Filtering and Multi-State Survival}
+\author{Jaloliddin To'ychiboyev\inst{1}\orcidID{0009-0000-0181-9366} \and
+Abdug'ofur O. Rakhimov\inst{2} \and
+Mahmudjon A. Sadikov\inst{2}\orcidID{0000-0001-9043-9030}}
+
+\authorrunning{J. To'ychiboyev et al.}
+
+\institute{New Uzbekistan University, Tashkent, Uzbekistan \\
+\email{jaloliddintoychiboyev5@gmail.com}
+\and
+Tashkent University of Information Technologies named after Muhammad al-Khwarizmi (TUIT), Tashkent, Uzbekistan \\
+\email{a.raximov@tuit.uz, imaxmaxmud@gmail.com}}
 
 \maketitle
 
@@ -52,12 +51,11 @@ tracks spanning real operational LTE with PRB ground truth, dual-sided 5G
 with 100~ms resolution, and commercial multi-RAT drive tests.
 \PENDING{summary numbers across PR-AUC, calibrated Brier/ECE, ARE95,
 PARE10, and lead time at FAR $\le$ 1\% and 5\%.}
-\end{abstract}
 
-\begin{IEEEkeywords}
-Cellular KPI prediction, partial observability, latent state-space models,
-privileged information, competing risks, inter-RAT transition.
-\end{IEEEkeywords}
+\keywords{Cellular KPI prediction \and partial observability \and
+latent state-space models \and privileged information \and
+competing risks \and inter-RAT transition.}
+\end{abstract}
 
 \input{sections/01_introduction}
 \input{sections/02_related_work}
@@ -66,7 +64,7 @@ privileged information, competing risks, inter-RAT transition.
 \input{sections/05_experiments}
 \input{sections/06_conclusion}
 
-\bibliographystyle{IEEEtran}
+\bibliographystyle{splncs04}
 \bibliography{references}
 
 \end{document}
