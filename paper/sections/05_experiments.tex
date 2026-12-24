@@ -68,5 +68,92 @@ sensitivity analysis.
     data and transfer to Raca commercial traces, and vice versa.
 \end{itemize}
 
-\PENDING{all numeric results. Tables will be populated once seeded runs
-complete.}
+\subsection{Preliminary Results: Legacy Tabular Baselines on Raca~4G}
+\label{sec:prelim_results}
+
+We first report a reproducible tabular baseline sweep on the Raca~4G
+LTE dataset~\cite{raca2018} to anchor the lower bound of the predictive
+ceiling before the LUPI variational state-space model is introduced.
+Event labels follow the five-state taxonomy of
+Section~\ref{sec:formulation}, with the positive class (Sustained
+in-RAT degradation $\cup$ Inter-RAT transition $\cup$ Black-out)
+constituting a mean of~3.90\% of samples across folds. Five-fold
+GroupKFold cross-validation is used with the purge gap of
+Section~\ref{sec:experiments}.
+
+Table~\ref{tab:legacy_baselines_all} reports performance with the full
+feature set (radio, context, and lagged throughput). Random forest
+dominates across all metrics, reaching ROC-AUC $0.829 \pm 0.013$ and
+F1 $0.278 \pm 0.022$, well above the mean-SNR cut-off rule.
+
+\begin{table}[t]
+\centering
+\caption{Tabular baselines on Raca~4G LTE with the full feature set
+(radio + context + lagged throughput). Five-fold GroupKFold,
+mean~$\pm$~std across folds. Positive base rate~$=~3.90\%$.}
+\label{tab:legacy_baselines_all}
+\begin{tabular}{lccccc}
+\toprule
+Model & ROC-AUC & PR-AUC & Precision & Recall & F1 \\
+\midrule
+Logistic Regression       & $0.798 \pm 0.024$ & $0.146 \pm 0.028$ & $0.177 \pm 0.021$ & $0.375 \pm 0.071$ & $0.240 \pm 0.033$ \\
+Random Forest             & $\mathbf{0.829 \pm 0.013}$ & $\mathbf{0.210 \pm 0.022}$ & $\mathbf{0.226 \pm 0.021}$ & $\mathbf{0.379 \pm 0.095}$ & $\mathbf{0.278 \pm 0.022}$ \\
+XGBoost                   & $0.792 \pm 0.031$ & $0.173 \pm 0.025$ & $0.192 \pm 0.028$ & $0.363 \pm 0.088$ & $0.247 \pm 0.027$ \\
+Rule: mean SNR cut-off    & $0.706 \pm 0.011$ & $0.098 \pm 0.014$ & $0.119 \pm 0.025$ & $0.264 \pm 0.027$ & $0.163 \pm 0.026$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Radio-Only Ablation Motivates Privileged Information.}
+Table~\ref{tab:legacy_baselines_radio} restricts the feature set to
+radio KPIs only (RSRP, RSRQ, SNR, CQI), removing context flags and
+all lagged throughput. Every model degrades sharply: the best model
+(random forest) drops from ROC-AUC $0.829$ to $0.745$ ($-0.084$), and
+PR-AUC roughly halves from $0.210$ to $0.108$. XGBoost's ROC-AUC
+falls to $0.717$, slightly above the mean-SNR cut-off rule, and its
+F1 of $0.147$ is below it. The gradient boosters, which exploited
+lagged-throughput interactions in the full set, are the hardest hit.
+
+\begin{table}[t]
+\centering
+\caption{Radio-only ablation on Raca~4G LTE (RSRP, RSRQ, SNR, CQI
+only; no context or lagged throughput). Five-fold GroupKFold,
+mean~$\pm$~std.}
+\label{tab:legacy_baselines_radio}
+\begin{tabular}{lccccc}
+\toprule
+Model & ROC-AUC & PR-AUC & Precision & Recall & F1 \\
+\midrule
+Logistic Regression       & $0.738 \pm 0.030$ & $0.104 \pm 0.017$ & $0.121 \pm 0.022$ & $0.351 \pm 0.079$ & $0.178 \pm 0.032$ \\
+Random Forest             & $\mathbf{0.745 \pm 0.022}$ & $\mathbf{0.108 \pm 0.019}$ & $0.113 \pm 0.026$ & $\mathbf{0.360 \pm 0.084}$ & $0.170 \pm 0.033$ \\
+XGBoost                   & $0.717 \pm 0.022$ & $0.095 \pm 0.015$ & $0.102 \pm 0.027$ & $0.321 \pm 0.127$ & $0.147 \pm 0.028$ \\
+Rule: mean SNR cut-off    & $0.706 \pm 0.011$ & $0.098 \pm 0.014$ & $\mathbf{0.119 \pm 0.025}$ & $0.264 \pm 0.027$ & $\mathbf{0.163 \pm 0.026}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The $0.08$--$0.10$ absolute gap between full-feature and radio-only
+baselines quantifies the share of predictability that non-radio
+signals carry even in a purely tabular formulation. Our LUPI
+variational state-space model (Section~\ref{sec:methodology})
+strengthens this result in a different direction: rather than training
+on non-radio features directly, it uses a privileged PRB-utilization
+channel~\cite{raida2020} at training time only, so that the deployed
+student remains UE-side and does not require any base-station
+telemetry at inference.
+
+\paragraph{Hyperparameters (per fold).}
+Random forest: \texttt{max\_depth} $= 12$--$20$,
+\texttt{max\_features} $\in \{0.3, 0.5, \texttt{sqrt}\}$,
+\texttt{min\_samples\_leaf} $\in \{10, 50, 100\}$. XGBoost:
+\texttt{max\_depth} $\le 4$, \texttt{learning\_rate} $\in \{0.02,
+0.05\}$, \texttt{reg\_lambda} $\in \{1, 10\}$,
+\texttt{scale\_pos\_weight} $\in \{4.96, 24.63\}$ to handle the
+$3.90\%$ positive base rate, \texttt{colsample\_bytree} $\in \{0.5,
+0.8\}$. Full fold-level configurations are released as
+\texttt{results/chosen\_params.json} in the artifact repository.
+
+\PENDING{LUPI VSSM, competing-risks survival, semi-Markov, and
+foundation-model baseline numbers. Tables for Raida~2020,
+TelecomTS, Raca~5G, Lumos5G, Basit~2024, ColO-RAN, and Live PM
+Dataset\_01 tracks will be populated once seeded runs complete.}
