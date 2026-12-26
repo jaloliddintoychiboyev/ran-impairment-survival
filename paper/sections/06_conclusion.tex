@@ -7,8 +7,19 @@ networks. The framework retains RAT-fallback events that prior work
 filters out, bounds throughput predictions by a 3GPP~TS~38.306-anchored
 capacity envelope, and distills privileged PRB supervision from
 operational LTE and emulated O-RAN logs into a deployable UE-side
-inference model. \PENDING{Summary of empirical findings.} Our strictly
-separated multi-dataset evaluation protocol and conflicting-sequence
+inference model. Preliminary tabular baselines on Raca~4G reveal two
+regimes: (i)~binary early warning under the five-state taxonomy is
+near-saturated with gradient boosting (ROC-AUC $\approx 0.99$ on the
+unfiltered task, with XGBoost ECE as low as~$0.005$), and (ii)~the
+strictly predictive task that excludes currently-in-event rows is
+substantially harder (ROC-AUC $0.80$--$0.90$) with high per-fold
+variance on rare blackouts ($\pm 0.11$). This separation motivates
+the shift from aggregate binary metrics to per-cause competing-risks
+discrimination and calibration-aware scoring. \PENDING{Final LUPI
+VSSM competing-risks C-index and lead-time summary once seeded runs
+complete.}
+
+Our strictly separated multi-dataset evaluation protocol and conflicting-sequence
 diagnostics provide a template for future predictability-aware work on
 cellular degradation alerting. Future extensions include integrating the
 latent impairment state with the actuation-aware causal recourse of our

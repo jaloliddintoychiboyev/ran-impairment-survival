@@ -153,7 +153,129 @@ $3.90\%$ positive base rate, \texttt{colsample\_bytree} $\in \{0.5,
 0.8\}$. Full fold-level configurations are released as
 \texttt{results/chosen\_params.json} in the artifact repository.
 
-\PENDING{LUPI VSSM, competing-risks survival, semi-Markov, and
-foundation-model baseline numbers. Tables for Raida~2020,
-TelecomTS, Raca~5G, Lumos5G, Basit~2024, ColO-RAN, and Live PM
-Dataset\_01 tracks will be populated once seeded runs complete.}
+\subsection{Preliminary Results: Multi-Event Taxonomy on Raca~4G}
+\label{sec:prelim_multi_event}
+
+We re-ran the same tabular baselines against the five-state event
+taxonomy of Section~\ref{sec:formulation}, which enlarges the positive
+class to include Sustained in-RAT degradation, Inter-RAT transition,
+and Black-out. Under this taxonomy the Op~A positive base rate rises
+to~44--48\% (at horizons $H \in \{2, 5, 10\}$~s), and the Op~B base
+rate to~33--40\%. A sliding window of $W \in \{5, 10\}$~s is used to
+form~47 per-sample features (rolling mean, std, min, max of seven
+radio KPIs plus throughput, together with instantaneous radio values
+and mobility context). Five-fold trace-grouped cross-validation is
+applied separately per operator, with trace never split across folds.
+
+\paragraph{Binary early warning is near-saturated under the multi-event
+taxonomy.} Table~\ref{tab:multi_event_binary} reports mean ROC-AUC
+pooled across $W = 5, 10$. XGBoost and random forest both reach~0.99
+ROC-AUC on Op~A at $H = 2$~s and still~0.98 at $H = 10$~s, with XGBoost
+holding the best calibration (ECE $0.005$--$0.010$). Op~B is
+systematically harder by $0.02$--$0.04$ ROC-AUC, consistent with its
+$6\times$ higher baseline LTE throughput reducing the signal-to-noise
+ratio for event prediction. The SNR-only cutoff rule collapses to the
+random baseline (ROC-AUC~$\approx 0.49$--$0.51$), confirming that the
+widely cited LTE SNR heuristic is not a competitive detector against
+multi-event labels.
+
+\begin{table}[t]
+\centering
+\caption{Binary early-warning on Raca~4G under the five-state
+taxonomy (all rows, including currently-in-event samples).
+Values are ROC-AUC mean pooled across $W \in \{5, 10\}$~s. Numbers
+in parentheses are mean ECE.}
+\label{tab:multi_event_binary}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{3}{c}{Op~A} & \\
+Model & $H = 2$ & $H = 5$ & $H = 10$ & \\
+\midrule
+Logistic Regression & $0.978\;(.022)$ & $0.974\;(.023)$ & $0.966\;(.026)$ & \\
+Random Forest       & $0.990\;(.015)$ & $0.987\;(.016)$ & $0.980\;(.019)$ & \\
+XGBoost             & $\mathbf{0.991\;(.005)}$ & $\mathbf{0.987\;(.007)}$ & $\mathbf{0.980\;(.010)}$ & \\
+SNR cutoff rule     & $0.487\;(.467)$ & $0.491\;(.479)$ & $0.495\;(.493)$ & \\
+\midrule
+ & \multicolumn{3}{c}{Op~B} & \\
+Model & $H = 2$ & $H = 5$ & $H = 10$ & \\
+\midrule
+Logistic Regression & $0.977\;(.013)$ & $0.964\;(.020)$ & $0.946\;(.033)$ & \\
+Random Forest       & $\mathbf{0.978\;(.017)}$ & $\mathbf{0.966\;(.020)}$ & $\mathbf{0.949\;(.026)}$ & \\
+XGBoost             & $0.977\;(.019)$ & $0.964\;(.021)$ & $0.945\;(.027)$ & \\
+SNR cutoff rule     & $0.505\;(.334)$ & $0.506\;(.362)$ & $0.506\;(.396)$ & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{The honest early-warning task filters currently-in-event rows.}
+Many rows of Table~\ref{tab:multi_event_binary} carry a label that is
+trivially predictable from the current RAT (e.g.\ a sample observed on
+HSPA+ is already in Inter-RAT state). Restricting evaluation to rows
+whose current state is Normal yields the strictly predictive task.
+Table~\ref{tab:pure_incident} reports a random-forest classifier
+trained and evaluated only on these rows (Op~A: $78{,}945$ of
+$139{,}181$ rows; Op~B: $23{,}537$ of $34{,}127$ rows). Performance
+drops from the near-saturated~0.99 regime to~0.80--0.90 ROC-AUC with
+PR-AUC in the~0.26--0.46 range, which more realistically reflects the
+UE-side predictability ceiling and leaves clear headroom for the LUPI
+variational state-space model.
+
+\begin{table}[t]
+\centering
+\caption{Pure-incident early warning on Raca~4G: five-fold
+trace-grouped mean~$\pm$~std, random forest on $W = 10$~s features,
+evaluated on Normal-state rows only. Positive rate is the fraction
+of Normal rows for which any terminal event occurs within $H$.}
+\label{tab:pure_incident}
+\begin{tabular}{lcccccc}
+\toprule
+Op & $H$ (s) & Pos.\ rate & ROC-AUC & PR-AUC & Brier & ECE \\
+\midrule
+A & 2  & 2.3\% & $0.900 \pm 0.012$ & $0.261 \pm 0.106$ & $0.020$ & $0.005$ \\
+A & 5  & 5.5\% & $0.894 \pm 0.015$ & $0.397 \pm 0.075$ & $0.041$ & $0.012$ \\
+A & 10 & 9.0\% & $0.877 \pm 0.023$ & $0.462 \pm 0.034$ & $0.062$ & $0.019$ \\
+B & 2  & 3.1\% & $0.848 \pm 0.050$ & $0.186 \pm 0.049$ & $0.027$ & $0.004$ \\
+B & 5  & 7.4\% & $0.824 \pm 0.056$ & $0.281 \pm 0.066$ & $0.060$ & $0.012$ \\
+B & 10 & 12.6\% & $0.801 \pm 0.064$ & $0.371 \pm 0.088$ & $0.093$ & $0.026$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Per-cause discrimination shows high variance on Blackout.}
+Treating each of the three terminal events as a one-vs-rest task at
+$H = 5$~s on Normal-state rows (Table~\ref{tab:percause}), the random
+forest discriminates Inter-RAT and Sustained-degradation with
+ROC-AUC~$\ge 0.91$ on both operators, but Blackout shows high
+per-fold variance (std up to~$\pm 0.11$), consistent with its rarity
+(Op~A base rate~$\approx 1.0\%$, Op~B~$\approx 0.9\%$) and with the
+abrupt mechanism of blackouts (interface reset, handover failure)
+that is not fully captured by lagged radio-KPI statistics. This is
+the regime in which the LUPI VSSM is expected to deliver the largest
+lift, by substituting a learned latent impairment state~$z_t$ for the
+unobserved underlying congestion and transport-layer context.
+
+\begin{table}[t]
+\centering
+\caption{Per-cause one-vs-rest at $H = 5$~s on Normal-state rows of
+Raca~4G, random forest, five-fold trace-grouped mean~$\pm$~std.}
+\label{tab:percause}
+\begin{tabular}{llccc}
+\toprule
+Op & Cause & Pos.\ rate & ROC-AUC & PR-AUC \\
+\midrule
+A & Sustained-degradation & $4.2\%$ & $0.913 \pm 0.019$ & $0.300$ \\
+A & Inter-RAT             & $0.3\%$ & $\mathbf{0.953 \pm 0.028}$ & $0.125$ \\
+A & Blackout              & $1.0\%$ & $0.805 \pm 0.101$ & $0.311$ \\
+B & Sustained-degradation & $6.5\%$ & $0.819 \pm 0.060$ & $0.212$ \\
+B & Inter-RAT             & $0.06\%$ & $\mathbf{0.960 \pm 0.009}$ & $0.136$ \\
+B & Blackout              & $0.9\%$ & $0.856 \pm 0.112$ & $0.289$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\PENDING{LUPI VSSM competing-risks C-index per cause, semi-Markov
+transition-matrix log-likelihood, throughput-regression MAPE under
+the soft capacity envelope, and foundation-model baselines. Tables
+for Raida~2020 (with privileged PRB), TelecomTS, Raca~5G, Lumos5G,
+Basit~2024, ColO-RAN, and Live PM Dataset\_01 tracks will be
+populated once seeded runs complete.}

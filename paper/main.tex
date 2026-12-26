@@ -49,8 +49,15 @@ interval censoring using both discrete-time competing-risks and
 multi-state semi-Markov likelihoods. We evaluate on strictly separated
 tracks spanning real operational LTE with PRB ground truth, dual-sided 5G
 with 100~ms resolution, and commercial multi-RAT drive tests.
-\PENDING{summary numbers across PR-AUC, calibrated Brier/ECE, ARE95,
-PARE10, and lead time at FAR $\le$ 1\% and 5\%.}
+A reproducible tabular-baseline sweep on Raca~4G shows that UE-side
+multi-event early warning saturates at ROC-AUC~$\approx 0.99$ on the
+unfiltered task but drops to~$0.80$--$0.90$ on the strictly predictive
+task that excludes currently-in-event rows, with per-cause variance
+reaching~$\pm 0.11$ on rare blackouts. These preliminary numbers
+quantify the headroom that the LUPI variational state-space model
+and its competing-risks survival heads are designed to fill.
+\PENDING{Final LUPI VSSM competing-risks C-index, ARE95, PARE10,
+and lead time at FAR $\le$ 1\% / 5\% once seeded runs complete.}
 
 \keywords{Cellular KPI prediction \and partial observability \and
 latent state-space models \and privileged information \and
