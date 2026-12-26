@@ -323,7 +323,54 @@ C-index Blackout                & $0.406 \pm 0.208$ \\
 \end{tabular}
 \end{table}
 
-\PENDING{Raida~2020 LUPI transfer with privileged PRB channel,
-Raca~5G, Lumos5G, Basit~2024, TelecomTS, ColO-RAN, and Live PM
-Dataset\_01 tracks. Lead time at FAR $\le 1\%$ and $5\%$. Ablations
-over capacity envelope and LUPI mask fraction.}
+\subsection{Predictability Bounds on Raida~2020 (Student vs.\ PRB-Oracle)}
+To size the LUPI opportunity before training the privileged VSSM
+transfer, we quantify how much a UE-side predictor can gain from
+privileged PRB utilization on the Raida~2020 track. We chunk the
+continuous \texttt{pla.csv} stream (641{,}071 samples at 500~ms) into
+30 contiguous pseudo-traces, label congestion as cell PRB
+utilization $\ge 95\%$ sustained for at least 10 samples ($\approx 5$~s),
+and predict $y_{\mathrm{cong},H=10}$ (congestion within 5~s). We train
+two matched random forests under five-fold trace-grouped CV: a
+\emph{Student} using only UE-observable TBS statistics (\texttt{tbs\_avg\_bits},
+\texttt{tbs\_max\_bits}, \texttt{sample\_duration\_ms}; 12 rolling
+features) and a \emph{PRB-oracle} using those features plus
+privileged \texttt{prb\_utilization\_perc} statistics (16 features
+total). The gap between the two is the ceiling that a LUPI student
+could in principle recover at inference time.
+
+Table~\ref{tab:raida_bounds} shows a $+0.092$ ROC-AUC and $+0.060$
+PR-AUC gain from privileged PRB access. The student model is a
+non-trivial but weak early-warning signal (ROC-AUC
+$0.62 \pm 0.06$); the PRB-oracle approaches $0.71$ ROC-AUC with a
+$\approx 40\%$ relative PR-AUC improvement. This gap defines the
+realistic target for the privileged VSSM transfer: the fraction of
+the $+0.092$ ROC gap that distillation preserves when the PRB
+channel is masked at inference is the operational measure of LUPI
+transfer quality on Raida~2020.
+
+\begin{table}[t]
+\centering
+\caption{Raida~2020 predictability bounds for congestion prediction
+(threshold $95\%$ PRB for $\ge 10$~samples, horizon $H = 5$~s),
+five-fold trace-grouped mean~$\pm$~std over random forests
+(200 trees, depth 12).}
+\label{tab:raida_bounds}
+\begin{tabular}{lcccc}
+\toprule
+Configuration & ROC-AUC & PR-AUC & Brier & ECE \\
+\midrule
+Student (UE only, 12 feats.)      & $0.622 \pm 0.058$ & $0.144 \pm 0.011$ & $0.094$ & $0.012$ \\
+PRB-oracle (UE + PRB, 16 feats.)  & $\mathbf{0.715 \pm 0.045}$ & $\mathbf{0.203 \pm 0.013}$ & $0.090$ & $0.012$ \\
+\midrule
+\textbf{LUPI opportunity gap}     & $\mathbf{+0.092}$ & $\mathbf{+0.060}$ & $-0.003$ & $+0.000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\PENDING{Raida~2020 LUPI transfer (train privileged VSSM with PRB
+channel, evaluate student-only at inference to recover the
+$+0.092$ ROC-AUC gap). Raca~5G, Lumos5G, Basit~2024, TelecomTS,
+ColO-RAN, and Live PM Dataset\_01 tracks. Lead time at
+FAR $\le 1\%$ and $5\%$. Ablations over capacity envelope and LUPI
+mask fraction.}
