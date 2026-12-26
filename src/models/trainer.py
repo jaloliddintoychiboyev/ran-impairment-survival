@@ -88,7 +88,7 @@ class RacaSequenceDataset(Dataset):
             torch.from_numpy(r_prev.astype(np.float32)),
             torch.from_numpy(r_target.astype(np.float32)),
             torch.tensor(et, dtype=torch.long),
-            torch.tensor(min(ec, 3), dtype=torch.long),  # 0..3 (treat censored=4 as idx; obs masks it)
+            torch.tensor(max(0, min(ec - 1, 2)), dtype=torch.long),  # map degrade=1->0, inter-RAT=2->1, blackout=3->2; censored handled by obs mask
             torch.tensor(obs, dtype=torch.float32),
             torch.tensor(y_bin, dtype=torch.float32),
         )

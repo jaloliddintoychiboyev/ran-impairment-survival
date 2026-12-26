@@ -38,6 +38,11 @@ class CompetingRisksHead(nn.Module):
             nn.Linear(in_dim, 64), nn.GELU(),
             nn.Linear(64, num_causes * max_horizon),
         )
+        # Initialize final layer bias to output small initial hazards (sigmoid(-4) ~ 0.018)
+        # Without this, three unbiased causes each ~0.5 sum to 1.5 and the survival collapses at step 0.
+        with torch.no_grad():
+            self.hazard_logits[-1].bias.fill_(-4.0)
+            self.hazard_logits[-1].weight.mul_(0.01)
 
     def forward(self, h: torch.Tensor) -> torch.Tensor:
         """h: (B, in_dim). Returns hazards: (B, max_horizon, num_causes)."""

@@ -273,9 +273,57 @@ B & Blackout              & $0.9\%$ & $0.856 \pm 0.112$ & $0.289$ \\
 \end{tabular}
 \end{table}
 
-\PENDING{LUPI VSSM competing-risks C-index per cause, semi-Markov
-transition-matrix log-likelihood, throughput-regression MAPE under
-the soft capacity envelope, and foundation-model baselines. Tables
-for Raida~2020 (with privileged PRB), TelecomTS, Raca~5G, Lumos5G,
-Basit~2024, ColO-RAN, and Live PM Dataset\_01 tracks will be
-populated once seeded runs complete.}
+\subsection{Preliminary Results: LUPI VSSM on Raca~4G Op~A}
+\label{sec:prelim_vssm}
+
+We trained the LUPI variational state-space model in its student-only
+configuration (no privileged PRB channel, as Raca~4G provides none)
+with $z$-dim$= 8$, hidden size~$= 32$, sequence length $T = 60$~s,
+stride~$= 30$~s, batch~$= 64$, Adam with learning rate $10^{-3}$,
+five epochs, KL weight~$= 0.2$, competing-risks weight~$= 1.0$, no
+reconstruction weight sweep. The capacity envelope (Section~IV)
+remains active and is trained jointly. The competing-risks head
+predicts~60-step hazards per cause with sigmoid outputs, initialized
+to a bias of~$-4.0$ to avoid survival collapse at step~0.
+
+Table~\ref{tab:vssm_opA} reports five-fold trace-grouped
+cross-validated results on Op~A. The VSSM matches tabular
+XGBoost on aggregate binary early warning (ROC-AUC $0.963 \pm 0.044$
+versus XGBoost $0.987$) while additionally delivering: (i)~normalized
+throughput regression MAE of $0.160 \pm 0.008$ under the soft
+capacity envelope, and (ii)~cause-specific concordance that is
+strong for Sustained-degradation (C-index $0.753 \pm 0.062$) and
+Inter-RAT (C-index $0.850 \pm 0.077$), but below chance for
+Blackout ($0.406 \pm 0.208$). The Blackout anti-concordance mirrors
+the high per-fold variance observed in the random-forest per-cause
+baseline (Table~\ref{tab:percause}) and reflects the extreme rarity
+of blackout events at end-of-sequence positions (base rate~$\approx
+1\%$) combined with their abrupt mechanism (interface reset, handover
+failure) that is not fully explained by lagged radio-KPI statistics.
+Validation on Raida~2020 with its privileged PRB supervision will
+test whether LUPI transfer reduces this Blackout gap.
+
+\begin{table}[t]
+\centering
+\caption{LUPI VSSM (student-only, no privileged PRB) on Raca~4G Op~A,
+five-fold trace-grouped mean~$\pm$~std.}
+\label{tab:vssm_opA}
+\begin{tabular}{lc}
+\toprule
+Metric & Value \\
+\midrule
+ROC-AUC (any event $\le 5$~s)   & $0.963 \pm 0.044$ \\
+PR-AUC (any event $\le 5$~s)    & $0.944 \pm 0.092$ \\
+Brier (any event)               & $0.064 \pm 0.037$ \\
+Throughput MAE (normalized)     & $0.160 \pm 0.008$ \\
+C-index Sustained-degradation   & $0.753 \pm 0.062$ \\
+C-index Inter-RAT               & $\mathbf{0.850 \pm 0.077}$ \\
+C-index Blackout                & $0.406 \pm 0.208$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\PENDING{Raida~2020 LUPI transfer with privileged PRB channel,
+Raca~5G, Lumos5G, Basit~2024, TelecomTS, ColO-RAN, and Live PM
+Dataset\_01 tracks. Lead time at FAR $\le 1\%$ and $5\%$. Ablations
+over capacity envelope and LUPI mask fraction.}
