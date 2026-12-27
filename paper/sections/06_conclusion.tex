@@ -15,8 +15,16 @@ strictly predictive task that excludes currently-in-event rows is
 substantially harder (ROC-AUC $0.80$--$0.90$) with high per-fold
 variance on rare blackouts ($\pm 0.11$). This separation motivates
 the shift from aggregate binary metrics to per-cause competing-risks
-discrimination and calibration-aware scoring. \PENDING{Final LUPI
-VSSM competing-risks C-index and lead-time summary once seeded runs
+discrimination and calibration-aware scoring. On Raida~2020 we
+established a $+0.092$ ROC-AUC predictability ceiling between a
+UE-only student and a PRB-oracle random forest and showed that the
+vanilla $\mathrm{KL}(q_s\Vert\mathrm{sg}(q_t))$ posterior-matching
+LUPI VSSM recovers $\approx 4\%$ of that ceiling --- an honest
+negative result for the simplest distillation and a quantitative
+target for future privileged-information designs (richer teacher
+channels, hint-learning auxiliary PRB regression, and
+capacity-envelope regularization). \PENDING{Final LUPI VSSM
+competing-risks C-index and lead-time summary once seeded runs
 complete.}
 
 Our strictly separated multi-dataset evaluation protocol and conflicting-sequence

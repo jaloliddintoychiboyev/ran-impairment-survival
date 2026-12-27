@@ -39,8 +39,10 @@ HORIZON_LABEL = "y_cong_h10"  # ~5 s ahead
 MAX_HORIZON = 40
 SEED = 1
 N_SPLITS = 5
-EPOCHS = 5
+EPOCHS = 10
 BATCH_SIZE = 128
+Z_DIM = 8
+HIDDEN = 48
 
 
 class RaidaDataset(Dataset):
@@ -48,13 +50,25 @@ class RaidaDataset(Dataset):
         self.use_privileged = use_privileged
         self.seqs = []
         self._cache = {}
+        # Global standardization stats (robust: subtract median, divide by IQR/1.35)
+        self.x_mean = labeled[feature_cols].median().to_numpy(dtype=np.float32)
+        q75 = labeled[feature_cols].quantile(0.75).to_numpy(dtype=np.float32)
+        q25 = labeled[feature_cols].quantile(0.25).to_numpy(dtype=np.float32)
+        self.x_scale = np.maximum((q75 - q25) / 1.35, 1e-6).astype(np.float32)
+        r_med = float(labeled["tbs_avg_bits"].median())
+        r_iqr = float((labeled["tbs_avg_bits"].quantile(0.75)
+                       - labeled["tbs_avg_bits"].quantile(0.25)) / 1.35)
+        self.r_mean = r_med
+        self.r_scale = max(r_iqr, 1e-6)
         for tid, sub in labeled.groupby("trace_id", sort=False):
             sub = sub.reset_index(drop=True)
             n = len(sub)
             if n < SEQ_LEN + 1:
                 continue
-            xs = sub[feature_cols].to_numpy(dtype=np.float32)
-            r = (sub["tbs_avg_bits"].to_numpy(dtype=np.float32)) / 40000.0
+            xs = (sub[feature_cols].to_numpy(dtype=np.float32) - self.x_mean) / self.x_scale
+            xs = np.clip(xs, -5.0, 5.0)
+            r = (sub["tbs_avg_bits"].to_numpy(dtype=np.float32) - self.r_mean) / self.r_scale
+            r = np.clip(r, -5.0, 5.0)
             u = sub["prb_utilization_perc"].to_numpy(dtype=np.float32) / 100.0 if use_privileged else None
             y = sub[HORIZON_LABEL].to_numpy(dtype=np.int8)
             steps_to = sub["steps_to_congestion"].to_numpy(dtype=np.int32)
@@ -86,9 +100,9 @@ class _Model(torch.nn.Module):
     def __init__(self, x_dim: int, u_dim: int):
         super().__init__()
         self.vssm = LUPIVariationalStateSpaceModel(
-            x_dim=x_dim, r_dim=1, u_dim=u_dim, z_dim=4, hidden=16,
+            x_dim=x_dim, r_dim=1, u_dim=u_dim, z_dim=Z_DIM, hidden=HIDDEN,
         )
-        self.cr = CompetingRisksHead(in_dim=4 + x_dim, num_causes=1, max_horizon=MAX_HORIZON)
+        self.cr = CompetingRisksHead(in_dim=Z_DIM + x_dim, num_causes=1, max_horizon=MAX_HORIZON)
 
     def forward(self, x, r_prev, u=None):
         out = self.vssm(x, r_prev, u=u, m=None)

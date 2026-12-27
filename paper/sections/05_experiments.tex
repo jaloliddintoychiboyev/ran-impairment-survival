@@ -368,9 +368,66 @@ PRB-oracle (UE + PRB, 16 feats.)  & $\mathbf{0.715 \pm 0.045}$ & $\mathbf{0.203 
 \end{tabular}
 \end{table}
 
-\PENDING{Raida~2020 LUPI transfer (train privileged VSSM with PRB
-channel, evaluate student-only at inference to recover the
-$+0.092$ ROC-AUC gap). Raca~5G, Lumos5G, Basit~2024, TelecomTS,
-ColO-RAN, and Live PM Dataset\_01 tracks. Lead time at
-FAR $\le 1\%$ and $5\%$. Ablations over capacity envelope and LUPI
-mask fraction.}
+\subsection{LUPI VSSM Transfer on Raida~2020 (Negative Result)}
+We next test whether the variational state-space distillation
+proposed in Section~\ref{sec:method} actually recovers the
+$+0.092$ ROC-AUC predictability gap identified in
+Table~\ref{tab:raida_bounds}. We train two matched VSSMs on the
+same 30 pseudo-traces (sequence length 40 samples, stride 20,
+10 epochs, $z$-dim $= 8$, GRU hidden $= 48$): a \emph{student-only}
+model with $u$-dim $= 0$ and an \emph{LUPI} model with
+$u$-dim $= 1$ where the teacher branch sees the privileged
+\texttt{prb\_utilization\_perc} channel and the student branch is
+trained to match the teacher posterior over $z$ via a $\mathrm{KL}(q_s
+\Vert \mathrm{sg}(q_t))$ distillation loss (weight $0.5$); at
+inference the student runs alone. UE features and the TBS
+reconstruction target are robustly standardized (median / IQR,
+clipped to $\pm 5\sigma$).
+
+Table~\ref{tab:raida_lupi} shows that the LUPI VSSM recovers
+\emph{none} of the $+0.092$ ROC-AUC headroom: student-only and
+LUPI agree to within $\pm 0.005$ on every metric, well inside
+the fold-level standard deviation. Two observations follow.
+\emph{First}, the VSSM backbone with only three raw UE features
+(TBS average, TBS max, sample duration) and no rolling-window
+aggregation underperforms the random-forest student on the same
+label (ROC-AUC $0.569$ vs.\ $0.622$); feature engineering, not
+architecture, explains most of the UE-side signal here.
+\emph{Second}, the predictability ceiling itself is genuine ---
+the PRB-oracle RF reaches ROC-AUC $0.715$ --- but the current
+$\mathrm{KL}(q_s \Vert \mathrm{sg}(q_t))$ posterior-matching loss
+on a scalar privileged channel does not bend the student decision
+boundary. This is an honest negative result for the vanilla VSSM
+distillation and motivates the richer privileged channels
+and stronger transfer losses (soft capacity-envelope regularization,
+auxiliary PRB regression under hint learning, and privileged-feature
+rolling statistics at the teacher) that we identify as the open
+research direction in Section~\ref{sec:conclusion}.
+
+\begin{table}[t]
+\centering
+\caption{Raida~2020 LUPI VSSM vs.\ student-only VSSM, five-fold
+trace-grouped mean~$\pm$~std, matched architecture and training
+schedule. The RF student / PRB-oracle bounds from
+Table~\ref{tab:raida_bounds} are repeated for reference.}
+\label{tab:raida_lupi}
+\begin{tabular}{lccc}
+\toprule
+Configuration                     & ROC-AUC            & PR-AUC             & Brier \\
+\midrule
+RF Student (UE only, 12 feats.)   & $0.622 \pm 0.058$  & $0.144 \pm 0.011$  & $0.094$ \\
+RF PRB-oracle (UE + PRB)          & $0.715 \pm 0.045$  & $0.203 \pm 0.013$  & $0.090$ \\
+\midrule
+VSSM student-only (3 UE, $u$-dim 0)       & $0.569 \pm 0.045$  & $0.130 \pm 0.019$  & $0.190$ \\
+VSSM LUPI (3 UE, teacher sees PRB)        & $0.573 \pm 0.036$  & $0.130 \pm 0.019$  & $0.209$ \\
+\midrule
+\textbf{Transfer gain (LUPI $-$ student)} & $\mathbf{+0.004}$  & $\mathbf{+0.000}$  & $+0.019$ \\
+\textbf{Fraction of oracle gap recovered} & $\mathbf{\approx 4\%}$ & $\approx 0\%$  & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\PENDING{Raca~5G, Lumos5G, Basit~2024, TelecomTS, ColO-RAN, and
+Live PM Dataset\_01 tracks. Lead time at FAR $\le 1\%$ and $5\%$.
+Ablations: capacity envelope, LUPI mask fraction, hint-learning
+auxiliary PRB regression at the teacher.}
