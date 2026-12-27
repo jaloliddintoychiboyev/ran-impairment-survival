@@ -1,6 +1,119 @@
 \section{Methodology}
 \label{sec:methodology}
 
+\subsection{System Architecture}
+Figure~\ref{fig:arch} summarizes the LUPI variational state-space
+architecture. At training time (blue path), the teacher encoder sees
+both UE observables $x_{1:T}$ and the privileged base-station PRB
+utilization $u_{1:T}$, producing a posterior $q_\omega^{\mathrm{T}}
+(z_t\mid x_{1:T}, u_{1:T})$. The student encoder (orange path), which
+is the only branch retained at inference, sees only $x_{1:T}$ and
+produces $q_\phi^{\mathrm{S}}(z_t\mid x_{1:T})$. A stop-gradient KL
+distillation term aligns the student posterior with the teacher
+posterior. The sampled latent impairment $z_t \in (0,1)$ feeds a
+monotonic soft capacity envelope $g_\psi(x_t, z_t)$ anchored to the
+3GPP~TS~38.306 carrier ceiling, and jointly feeds the competing-risks
+head (cause-specific discrete-time hazards for Sustained-degradation,
+Inter-RAT, and Blackout) and the semi-Markov transition head
+(discrete-Weibull sojourn on the five-state taxonomy).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  node distance=4.5mm and 7mm,
+  box/.style={draw, rounded corners=1.5pt, minimum height=6mm,
+              minimum width=14mm, align=center, inner sep=2pt},
+  obs/.style={box, fill=black!5},
+  stud/.style={box, draw=orange!80!black, fill=orange!8, line width=0.5pt},
+  teach/.style={box, draw=blue!70!black, fill=blue!8, line width=0.5pt},
+  head/.style={box, fill=green!8, draw=green!50!black},
+  phys/.style={box, fill=red!6, draw=red!60!black},
+  lat/.style={circle, draw, inner sep=1pt, minimum size=5.5mm, fill=yellow!15},
+  >={Stealth[length=1.6mm]},
+  arr/.style={->, line width=0.4pt},
+  tarr/.style={->, line width=0.4pt, blue!70!black, dashed},
+  sarr/.style={->, line width=0.4pt, orange!80!black},
+]
+% Inputs
+\node[obs] (x) {UE obs.\ $x_{1:T}$};
+\node[obs, below=5mm of x] (u) {Privileged $u_{1:T}$\\{\tiny (PRB util., train only)}};
+\node[draw=none, right=1mm of u, red!60!black, font=\tiny\bfseries] (mask) {$m_t$ mask};
+
+% Encoders
+\node[teach, right=8mm of x] (tenc) {Teacher enc.\\$q_\omega^{\mathrm{T}}$};
+\node[stud,  right=8mm of tenc] (senc) {Student enc.\\$q_\phi^{\mathrm{S}}$};
+
+% Latent
+\node[lat, right=7mm of senc, yshift=3mm] (zt) {$q^{\mathrm{T}}(z_t)$};
+\node[lat, right=7mm of senc, yshift=-6mm] (zs) {$q^{\mathrm{S}}(z_t)$};
+
+% Distillation
+\node[draw=red!60!black, rounded corners=1pt, fill=red!5, right=5mm of zt, yshift=-4.5mm,
+      align=center, inner sep=2pt, font=\tiny] (kl)
+      {$\mathrm{KL}(\mathrm{sg}[q^{\mathrm{T}}]\,\|\,q^{\mathrm{S}})$\\ distillation};
+
+% Downstream heads
+\node[phys, right=6mm of kl, yshift=7mm] (cap) {Capacity envelope\\$g_\psi(x_t,z_t)$\\{\tiny monotone $\downarrow z$}};
+\node[head, right=6mm of kl, yshift=-3mm] (cr) {Competing-risks\\head $\pi_t^{k}$};
+\node[head, below=4mm of cr] (smm) {Semi-Markov\\head (dWeibull)};
+
+% Outputs
+\node[draw=none, right=4mm of cap, align=center, font=\tiny] (rhat) {$\hat r_t$\\(bounded)};
+\node[draw=none, right=4mm of cr, align=center, font=\tiny] (haz)
+    {Cause-specific\\hazards\\\{deg, iRAT, bo\}};
+
+% Arrows -- inputs to encoders
+\draw[tarr] (x.east) -- ++(3mm,0) |- (tenc.west);
+\draw[tarr] (u.east) -- (mask.west);
+\draw[tarr] (mask.east) -| (tenc.south);
+\draw[sarr] (x.east) -- ++(3mm,0) |- (senc.west);
+
+% Encoders to latents
+\draw[tarr] (tenc.east) -| (zt.west);
+\draw[sarr] (senc.east) -- (zs.west);
+
+% Distillation
+\draw[tarr] (zt.east) -| (kl.north);
+\draw[sarr] (zs.east) -| (kl.south);
+
+% Latent (student) drives downstream (at inference)
+\draw[arr] (zs.east) -- ++(4mm,0) |- (cap.west);
+\draw[arr] (zs.east) -- ++(4mm,0) |- (cr.west);
+\draw[arr] (zs.east) -- ++(4mm,0) |- (smm.west);
+\draw[arr] (x.east) -- ++(3mm,0) |- ($(cap.west)+(0,2mm)$);
+
+% Outputs
+\draw[arr] (cap.east) -- (rhat.west);
+\draw[arr] (cr.east) -- (haz.west);
+
+% Training-only background band around teacher + PRB
+\begin{pgfonlayer}{background}
+\node[fit=(u)(tenc)(zt)(kl),
+      rounded corners=2pt,
+      draw=blue!30, fill=blue!3, line width=0.3pt] (train) {};
+\node[above=0.3mm of train.north west, anchor=north west,
+      font=\tiny\bfseries, blue!60!black]
+      {Training only (teacher branch)};
+\end{pgfonlayer}
+
+% Inference-only band around student + heads
+\begin{pgfonlayer}{background}
+\node[fit=(x)(senc)(zs)(cap)(smm)(rhat)(haz),
+      rounded corners=2pt,
+      draw=orange!40, fill=orange!3, line width=0.3pt, inner sep=3pt] (inf) {};
+\end{pgfonlayer}
+\end{tikzpicture}
+\caption{LUPI variational state-space architecture. The teacher
+branch (blue, training only) consumes privileged PRB utilization
+$u_t$; the student branch (orange, deployed) sees UE observables
+only. A stop-gradient KL term distills the teacher posterior over
+the latent impairment $z_t \in (0,1)$ into the student. $z_t$ then
+feeds a monotonic soft capacity envelope $g_\psi$ and the
+competing-risks and semi-Markov survival heads.}
+\label{fig:arch}
+\end{figure}
+
 \subsection{Objective}
 The training objective is
 \begin{equation}
