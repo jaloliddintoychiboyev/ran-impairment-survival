@@ -4,43 +4,63 @@
 \subsection{UE-Side Throughput and KPI Prediction}
 Raca \emph{et al.} \cite{raca2018,raca2020} released drive-test datasets at
 1~s resolution covering 4G LTE and 5G NR with channel and context metrics.
-Minovski \emph{et al.} \cite{minovski2021} proposed proactive quality
-prediction using tabular ensembles. Cilínio \emph{et al.} \cite{cilino2022proactive}
-applied gradient boosting and shallow neural networks. None of these works
-model inter-RAT fallbacks or explicitly bound predictions by the carrier
-capacity envelope.
+Raida \emph{et al.} \cite{raida2020} released a public LTE-A trace with
+jointly collected gNB-side PRB utilization and UE-side KPIs, which is the
+benchmark we evaluate on. Minovski \emph{et al.} \cite{minovski2021}
+proposed proactive quality prediction using tabular ensembles.
+Cilínio \emph{et al.} \cite{cilino2022proactive} applied gradient boosting
+and shallow neural networks. None of these works model inter-RAT fallbacks
+or explicitly bound predictions by the carrier capacity envelope, and none
+reports paired confidence intervals across seeds or Brier-skill
+diagnostics against a base-rate reference.
 
 \subsection{Predictability Limits}
 Basit \emph{et al.} \cite{basit2024predictability} established that
 conflicting data sequences in fine-grained cellular traces drive the
-condition number $\kappa$ high and bound predictability, as measured by
-ARE95 and PARE10. We extend these diagnostics across our multi-dataset
-suite.
+condition number $\kappa$ high and bound predictability, as measured
+by Average Relative Error at the 95th percentile (ARE95) and Peak
+Average Relative Error at the 10th percentile (PARE10). We adopt
+their notion of conflicting sequences to motivate the trace-grouped
+purging protocol of Section~\ref{sec:experiments}; a full ARE95 /
+PARE10 analysis on our benchmarks is listed as future work in
+Section~\ref{sec:conclusion}.
 
 \subsection{XAI and Degradation Alerting in O-RAN}
 Marantis \emph{et al.} \cite{marantis2026dsranxap} propose a dual-stage
 anomaly prediction architecture with Shapley-style attribution for 6G
 networks. Brik \emph{et al.} \cite{brik2024xai6g} survey XAI in 6G O-RAN.
-We use these as observational baselines and benchmark their attribution
-quality under partial observability.
+These works motivate interpretable alerting but do not address partial
+observability of cell load, which is our focus.
 
 \subsection{Time-Series Foundation Models for RAN}
 Recent models such as TimeRAN~\cite{panitsas2026timeran} and
 RA-MAT~\cite{ramat2025} offer unified pre-trained encoders for multi-task
 RAN time-series forecasting and anomaly detection, while KAC
 \cite{kac2026} benchmarks frozen-foundation-model residuals plus a
-compact text-aware anomaly scorer on TelecomTS and SpotLight. We include
-each as a representative baseline and compare against our LUPI state-space
-formulation.
+compact text-aware anomaly scorer on TelecomTS and SpotLight. Our scope
+is complementary: we fix the data regime to a single public operator-grade
+LTE-A trace and study whether gNB-side privileged information transfers
+into a UE-only inference-time student under a rigorous evaluation
+protocol, rather than training a large foundation encoder.
 
 \subsection{Learning Using Privileged Information}
 The LUPI framework introduced by Vapnik and Vashist \cite{vapnik2009lupi}
-distills information available only at training time into deployable
-student models. We extend LUPI to a variational state-space setting with
-stop-gradient KL distillation and a privileged PRB-utilization channel.
+distils information available only at training time into deployable
+student models. Lopez-Paz \emph{et al.} \cite{lopezpaz2016distillation}
+unified LUPI with knowledge distillation under a generalized distillation
+objective. We adopt forward KL distillation
+$\mathrm{KL}(\mathrm{sg}[q^T]\,\|\,q^S)$ between Gaussian posteriors over
+a latent impairment state, which is mode-covering with respect to the
+teacher and corresponds to the information-transfer semantics of
+privileged information, as opposed to the mode-seeking reverse-KL
+direction common in deep variational training.
 
 \subsection{Survival Analysis under Partial Observability}
 Discrete-time competing-risks models and semi-Markov transition models
-are classical in survival analysis~\cite{putter2007tutorial}. Their
-application to inter-RAT fallbacks under interval censoring at 1~s is,
-to our knowledge, unexplored.
+are classical in survival analysis~\cite{putter2007tutorial}. Deep
+extensions such as DeepHit~\cite{deephit2018} and the calibration-aware
+survival framework of Krishnan \emph{et al.}~\cite{krishnan2020survival}
+address competing risks under censoring but do not condition on
+partial-observability latent states. Their application to inter-RAT
+fallbacks under interval censoring at 1~s is, to our knowledge,
+unexplored.

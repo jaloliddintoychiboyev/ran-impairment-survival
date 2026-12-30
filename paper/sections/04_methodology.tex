@@ -12,7 +12,7 @@ produces $q_\phi^{\mathrm{S}}(z_t\mid x_{1:T})$. A stop-gradient KL
 distillation term aligns the student posterior with the teacher
 posterior. The sampled latent impairment $z_t \in (0,1)$ feeds a
 monotonic soft capacity envelope $g_\psi(x_t, z_t)$ anchored to the
-3GPP~TS~38.306 carrier ceiling, and jointly feeds the competing-risks
+3GPP~TS~36.306 carrier ceiling, and jointly feeds the competing-risks
 head (cause-specific discrete-time hazards for Sustained-degradation,
 Inter-RAT, and Blackout) and the semi-Markov transition head
 (discrete-Weibull sojourn on the five-state taxonomy).
@@ -128,7 +128,7 @@ The training objective is
 
 \subsection{Monotonic Soft Capacity Envelope}
 The function $g_\psi(x_t, z_t)$ is required to be monotonically
-non-increasing in $z_t$ and to be upper-bounded by the 3GPP~TS~38.306
+non-increasing in $z_t$ and to be upper-bounded by the 3GPP~TS~36.306
 carrier ceiling. Monotonicity is enforced by passing $z_t$ through a
 negated softplus. An unconstrained variant and a PRB-oracle variant are
 included as upper and lower reference bounds.
@@ -141,21 +141,84 @@ distillation term uses a stop-gradient on the teacher
 back-propagating into the teacher. At inference, only the student is used.
 
 \subsection{Multi-State Survival Heads}
-Let $\pi_t = (\pi_t^{\mathrm{deg}}, \pi_t^{\mathrm{fallback}},
-\pi_t^{\mathrm{blackout}})$ denote the discrete-time cause-specific
-hazards at time $t$, conditioned on the sampled $z_t$ and the student
-state. The interval-censored competing-risks likelihood is
+\label{sec:survival_heads}
+
+\paragraph{Discrete-time competing risks.} Let the set of terminal
+causes be $\mathcal{K} = \{\text{deg},\text{iRAT},\text{blackout}\}$
+with $|\mathcal{K}| = K = 3$. At each discrete time step
+$t = 1, \dots, T_{\max}$ we parameterize the cause-specific hazards
+through a $(K+1)$-way softmax over the student state $z_t$ and
+observation $x_t$:
 \begin{equation}
-    \mathcal{L}_{\mathrm{CR}} = -\sum_{i} \sum_{k} \log
-    \left[ \prod_{t=1}^{T_i^k - 1} (1 - \pi_{i,t}^{k}) \right]
-    \pi_{i,T_i^k}^{k, \delta_i^k}
-    (1 - \pi_{i,T_i^k}^{k})^{1 - \delta_i^k},
+    \left(\pi_t^{\,1}, \dots, \pi_t^{\,K},\; \pi_t^{\,0}\right)
+    \;=\; \mathrm{softmax}\!\left( \phi(z_t, x_t) \right),
+    \qquad
+    \pi_t^{\,0} \;=\; 1 - \textstyle\sum_{k=1}^{K} \pi_t^{\,k},
 \end{equation}
-where $T_i^k$ is the event time for subject $i$ and cause $k$, and
-$\delta_i^k \in \{0, 1\}$ indicates observation vs.\ right-censoring.
-The semi-Markov head parameterizes transition intensities between the
-five states with a discrete Weibull hazard family, enabling non-geometric
-sojourn-time distributions.
+where $\pi_t^{\,k} = \Pr(\text{event } k \text{ at step } t \mid
+\text{survived to } t - 1)$ for $k \in \mathcal{K}$ and $\pi_t^{\,0}$
+is the probability of no event. The softmax enforces
+$\sum_{k=0}^{K}\pi_t^{\,k} = 1$ and each $\pi_t^{\,k} \in (0,1)$, so
+the K cause-specific hazards are mutually exclusive by construction
+and their sum is a valid overall hazard.
+
+For subject $i$ with observed-or-censored time $T_i$, observed cause
+$k_i$, and censoring indicator $\delta_i \in \{0,1\}$ (1 = event
+observed, 0 = right-censored at $T_i$), the discrete-time
+interval-censored log-likelihood is
+\begin{equation}
+    \log L_i \;=\;
+    \underbrace{\sum_{t=1}^{T_i - 1} \log \pi_{i,t}^{\,0}}_{\text{survive to } T_i - 1}
+    \;+\;
+    \underbrace{\delta_i \log \pi_{i, T_i}^{\,k_i}
+        + (1 - \delta_i) \log \pi_{i, T_i}^{\,0}}_{\text{event or censor at } T_i},
+\end{equation}
+and the training loss is
+\begin{equation}
+    \mathcal{L}_{\mathrm{CR}} \;=\; - \frac{1}{N} \sum_{i=1}^{N} \log L_i.
+\end{equation}
+This form corresponds to the standard discrete-time competing-risks
+likelihood~\cite{putter2007tutorial,deephit2018}, adapted to the
+500~ms interval censoring of Raida~2020. Note the following: the
+mutual-exclusivity and summation-to-one constraints hold at every
+step; cause-specific concordance indices computed from the cumulative
+incidence functions
+$F_t^{\,k} = \sum_{s \le t} \pi_s^{\,k} \prod_{u < s} \pi_u^{\,0}$
+are therefore well-defined without ad-hoc renormalization.
+
+\paragraph{Semi-Markov sojourn head.} Let $s \in \mathcal{S}$ index
+the five taxonomy states (Normal, Sustained in-RAT degradation,
+Inter-RAT transition, Black-out, Right-censored). For each state
+$s$ we model the sojourn-time distribution with a discrete Weibull
+hazard parameterized by $(\lambda_s, k_s) = \mathrm{softplus}(
+\psi_s(z_t, x_t))$:
+\begin{equation}
+    h_s(\tau)
+    \;=\; 1 - \exp\!\left(
+        -(\tau / \lambda_s)^{k_s}
+        + ((\tau - 1)_+ / \lambda_s)^{k_s}
+    \right),
+    \qquad \tau = 1, 2, \dots,
+\end{equation}
+which recovers geometric sojourns at $k_s = 1$ and allows faster /
+slower-than-exponential exit when $k_s > 1$ / $k_s < 1$. Conditional
+on exiting state $s$ after sojourn $\tau$, the destination state is
+drawn from a multinomial over $\mathcal{S} \setminus \{s\}$ with
+transition probabilities $p_{s \to s'}(\tau)$ produced by a softmax
+head. A single observed sojourn consisting of entry into state $s$,
+dwell of length $\tau$, and transition to $s'$ contributes
+\begin{equation}
+    \log L_{\mathrm{SMM}}^{(s, \tau, s')}
+    \;=\;
+    \sum_{u=1}^{\tau - 1} \log \bigl(1 - h_s(u)\bigr)
+    \;+\; \log h_s(\tau)
+    \;+\; \log p_{s \to s'}(\tau).
+\end{equation}
+A right-censored dwell of length $\tau^*$ in state $s$ (the trajectory
+ends in $s$ at the end of the trace) contributes only the
+$\sum_{u=1}^{\tau^*} \log(1 - h_s(u))$ term. Summing over all observed
+and censored sojourns in the training set gives
+$\mathcal{L}_{\mathrm{SMM}}$.
 
 \subsection{Event Objective}
 $\mathcal{L}_{\mathrm{event}}$ is the sum of the competing-risks

@@ -29,7 +29,8 @@ from src.data import trace_grouped_folds
 from src.models.lupi_vssm import LUPIVariationalStateSpaceModel, loss_fn
 from src.models.survival import CompetingRisksHead, _survival_from_hazards
 
-ROOT = Path(r"C:\Users\surface\Documents\datasets\raida_2020")
+import os
+ROOT = Path(os.environ.get("RAIDA_ROOT", Path(__file__).resolve().parents[1] / "data" / "raida_2020"))
 OUT = Path(__file__).resolve().parents[1] / "results"
 OUT.mkdir(exist_ok=True)
 

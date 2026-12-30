@@ -28,7 +28,8 @@ from src.models.trainer import RacaSequenceDataset, TrainerConfig, _VSSMWithHead
 from src.models.lupi_vssm import loss_fn
 from src.models.survival import _survival_from_hazards
 
-ROOT = Path(r"C:\Users\surface\Documents\datasets\raca_4g\Dataset")
+import os
+ROOT = Path(os.environ.get("RACA_ROOT", Path(__file__).resolve().parents[1] / "data" / "raca_4g" / "Dataset"))
 OUT = Path(__file__).resolve().parents[1] / "results"
 OUT.mkdir(exist_ok=True)
 

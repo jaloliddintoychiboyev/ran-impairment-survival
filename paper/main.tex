@@ -17,7 +17,7 @@
 
 \title{Physics-Bounded Latent Service-Impairment Filtering and Multi-State Inter-RAT Survival in Partially Observed Cellular Networks}
 
-\titlerunning{Physics-Bounded Latent Impairment and Multi-State Inter-RAT Survival}
+\titlerunning{LUPI Variational Survival for Partially Observed Cellular Networks}
 
 \author{Jaloliddin To'ychiboyev\inst{1}\orcidID{0009-0000-0181-9366} \and
 Abdug'ofur O. Rakhimov\inst{2} \and
@@ -35,31 +35,34 @@ Tashkent University of Information Technologies named after Muhammad al-Khwarizm
 
 \begin{abstract}
 User-equipment (UE) side cellular Key Performance Indicators (KPIs) omit
-base-station scheduling state and cell load, which forces tabular predictors
-to lean on lagged throughput features and causes filtering to discard
+base-station scheduling state and cell load, which forces predictors to
+lean on lagged throughput and causes conventional filtering to discard
 roughly 30\% of Radio Access Technology (RAT)-fallback degradations. We
-formulate degradation early warning as a partial-observability and
-multi-state survival problem. First, we establish empirical predictability
-limits and conflicting-sequence diagnostics across horizons, radio bins,
-and traffic-protocol regimes. Second, we introduce a teacher-student
-Learning Using Privileged Information (LUPI) variational state-space model
-that estimates a composite latent network-service impairment state
-$z_t \in (0, 1)$, regularized by a 3GPP TS 38.306 anchored monotonic soft
-capacity envelope. Third, we model sustained in-RAT degradation,
-inter-RAT transitions, and zero-throughput black-outs under 1-second
-interval censoring using both discrete-time competing-risks and
-multi-state semi-Markov likelihoods. We evaluate on strictly separated
-tracks spanning real operational LTE with PRB ground truth, dual-sided 5G
-with 100~ms resolution, and commercial multi-RAT drive tests.
-A reproducible tabular-baseline sweep on Raca~4G shows that UE-side
-multi-event early warning saturates at ROC-AUC~$\approx 0.99$ on the
-unfiltered task but drops to~$0.80$--$0.90$ on the strictly predictive
-task that excludes currently-in-event rows, with per-cause variance
-reaching~$\pm 0.11$ on rare blackouts. These preliminary numbers
-quantify the headroom that the LUPI variational state-space model
-and its competing-risks survival heads are designed to fill.
-\PENDING{Final LUPI VSSM competing-risks C-index, ARE95, PARE10,
-and lead time at FAR $\le$ 1\% / 5\% once seeded runs complete.}
+formulate congestion early warning as a partial-observability and
+multi-state survival problem, and contribute a rigorous evaluation
+protocol together with an honest assessment of what UE-only observability
+can and cannot deliver on an operator-grade benchmark.
+First, we introduce trace-grouped $k$-fold cross-validation with
+sequence-level purging, a discrete-time competing-risks head for sustained
+in-RAT degradation, inter-RAT transitions, and zero-throughput black-outs
+under 1-second interval censoring, and a 3GPP TS 36.306 anchored monotonic
+soft capacity envelope that regularizes the latent impairment state.
+Second, we introduce a teacher-student Learning Using Privileged
+Information (LUPI) variational state-space model that distils gNB-side
+scheduler and load signals into a UE-only inference-time student via
+forward KL $\mathrm{KL}(\mathrm{sg}[q^T]\,\|\,q^S)$ over Gaussian
+posteriors on a composite latent state $z_t \in (0, 1)$.
+Third, we report a paired trace-level bootstrap over 10 random seeds on
+the Raida~2020 public LTE-A benchmark. The LUPI student achieves ROC-AUC
+$0.569 \pm 0.003$ at a 5-second horizon (10 samples at 500~ms) versus
+$0.566 \pm 0.003$ for a UE-only student; the paired delta is $+0.003$
+with a 95\% CI $[+0.001, +0.005]$. PR-AUC and Brier deltas cross zero. Both configurations
+have Brier skill scores below the base-rate predictor, revealing severe
+probabilistic miscalibration that AUC-based evaluation masks.
+Our main finding is therefore a statistically detectable but operationally
+negligible LUPI benefit under forward-KL distillation, together with a
+reproducible benchmark, honest calibration diagnostics, and a
+survival-analysis-grade evaluation that makes future gains auditable.
 
 \keywords{Cellular KPI prediction \and partial observability \and
 latent state-space models \and privileged information \and

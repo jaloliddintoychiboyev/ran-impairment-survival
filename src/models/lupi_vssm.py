@@ -8,7 +8,7 @@ Follows paper §3:
 
 Training objective per batch:
     L_elbo       = reconstruction(r_t | r_cap(x_t, z_t)) - KL(q || p)
-    L_distil     = KL(q^S || sg(q^T))                                  (LUPI transfer)
+    L_distil     = KL(sg(q^T) || q^S)                                  (LUPI transfer, forward KL per paper Eq 4)
     L_total      = L_elbo + lupi_weight * L_distil
 
 For Raca 4G there is no privileged u_t: we run the student-only branch
@@ -170,9 +170,11 @@ def loss_fn(
 
     distil = torch.zeros((), device=r_target.device)
     if lupi_weight > 0 and out["teacher_mu"] is not None:
+        # Forward KL per paper Eq 4: KL( sg[q^T] || q^S ).
+        # Teacher is stop-gradient (source); gradient flows through student (target).
         distil = _gaussian_kl(
-            out["student_mu"], out["student_logsig"],
             out["teacher_mu"].detach(), out["teacher_logsig"].detach(),
+            out["student_mu"], out["student_logsig"],
         ).mean()
 
     total = recon_weight * recon + kl_weight * kl + lupi_weight * distil

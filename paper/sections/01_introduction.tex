@@ -7,7 +7,8 @@ protection. Prior work on UE-side prediction treats degradation as a
 binary onset task with throughput and radio-layer features and reports
 area-under-curve metrics on filtered single-RAT sequences
 \cite{raca2018,cilino2022proactive}. Three structural limitations remain
-open, and together they cap the achievable predictability.
+open, and together they cap the achievable predictability from UE
+observability alone.
 
 \paragraph{Partial observability of cell load.} UE-side KPIs do not directly
 observe base-station PRB utilization, scheduler policy, or active-user
@@ -22,34 +23,52 @@ non-LTE samples, discarding roughly 30\% of the Raca~4G trace
 events correspond to inter-RAT fallbacks and black-outs that early-warning
 systems most need to anticipate.
 
-\paragraph{Lack of a principled soft capacity envelope.} Deep sequence
-baselines are allowed to predict throughput values that exceed the
-physical carrier bandwidth capacity. This violates 3GPP~TS 38.306 bounds
+\paragraph{Unbounded throughput predictions.} Deep sequence baselines are
+allowed to predict throughput values that exceed the physical carrier
+bandwidth capacity. This violates 3GPP~TS~36.306 LTE-A UE-category bounds
 and inflates predictability metrics in low-load regimes.
 
 \subsection{Our Contribution}
-This paper makes four contributions:
+This paper contributes a rigorous evaluation protocol and an honest
+assessment of what UE-only observability can deliver when it is given
+every reasonable chance to benefit from gNB-side privileged information
+at training time. Our contributions are:
 \begin{enumerate}
-    \item \textbf{Predictability ceiling.} A systematic predictability and
-    conflicting-sequence audit across horizons $H \in \{1, 2, 5, 10, 20\}$~s,
-    windows, and feature groups, extended with
-    ARE95 and PARE10 metrics from~\cite{basit2024predictability}.
-    \item \textbf{LUPI variational state-space model.} A teacher-student
-    privileged-information state-space model with stop-gradient
-    distillation, modeling a composite latent impairment state
-    $z_t \in (0, 1)$ with a 3GPP~TS~38.306-anchored monotonic soft
-    capacity regularizer tested in a three-way ablation (unconstrained,
-    soft-bounded, PRB-oracle).
-    \item \textbf{Multi-state inter-RAT survival.} An exact discrete-time
-    interval-censored competing-risks head and a semi-Markov transition
-    head are trained jointly. The five-state taxonomy (Normal, Sustained
-    in-RAT degradation, Inter-RAT transition, Black-out, Right-censored)
-    is retained during preprocessing instead of being filtered out.
-    \item \textbf{Strict multi-dataset evaluation.} Real operational LTE
-    with PRB ground truth, dual-sided 5G at 100~ms resolution, commercial
-    multi-RAT drive tests, and emulated O-RAN scheduler control are
-    evaluated on strictly separated tracks, never pooled into a single
-    number.
+    \item \textbf{Reproducible benchmark and protocol.} We release a
+    trace-grouped $k$-fold cross-validation protocol with sequence-level
+    purging on the Raida~2020 public LTE-A dataset~\cite{raida2020},
+    together with a paired trace-level bootstrap over 10 random seeds
+    and a base-rate Brier reference. The protocol prevents trace leakage
+    that inflates AUC estimates in prior UE-only studies, and surfaces
+    probabilistic miscalibration that AUC-based evaluation masks.
+    \item \textbf{LUPI variational state-space model with forward-KL
+    distillation.} A teacher-student privileged-information state-space
+    model that distils gNB-side scheduler and load signals into a UE-only
+    inference-time student via forward KL
+    $\mathrm{KL}(\mathrm{sg}[q^T]\,\|\,q^S)$ over Gaussian posteriors on a
+    composite latent impairment state $z_t \in (0, 1)$. The distillation
+    direction is mode-covering with respect to the teacher, matching the
+    privileged-information transfer semantics of~\cite{vapnik2009lupi}.
+    \item \textbf{Soft capacity envelope anchored to 3GPP TS~36.306.}
+    A monotonic regularizer that penalizes predicted throughput above the
+    LTE-A UE-category ceiling for the UE's radio configuration,
+    eliminating the physically implausible predictions that unbounded
+    sequence baselines exhibit in low-load regimes.
+    \item \textbf{Multi-state inter-RAT survival head.} A discrete-time
+    interval-censored competing-risks likelihood over the five-state
+    taxonomy (Normal, Sustained in-RAT degradation, Inter-RAT transition,
+    Black-out, Right-censored), coupled with a semi-Markov transition
+    model, so that the RAT-fallback events usually filtered out are
+    instead modeled jointly with sustained degradation.
+    \item \textbf{Honest headline result.} On Raida~2020 at a 5-second
+    horizon (10 samples at 500~ms), LUPI achieves a paired ROC-AUC lift of
+    $+0.003$ (95\% CI $[+0.001, +0.005]$) over a UE-only student, with
+    PR-AUC and Brier deltas crossing zero, and both configurations
+    scoring below the base-rate predictor on the Brier metric. The main
+    operational finding is therefore that forward-KL distillation of
+    gNB-side information yields a detectable but negligible benefit, and
+    that post-hoc calibration is required before UE-side predictions can
+    drive closed-loop control.
 \end{enumerate}
 
 \subsection{Organization}
@@ -57,5 +76,6 @@ Section~\ref{sec:related_work} surveys related work.
 Section~\ref{sec:formulation} introduces the formulation.
 Section~\ref{sec:methodology} presents the LUPI variational state-space
 model and the multi-state survival heads. Section~\ref{sec:experiments}
-describes the experimental protocol, and Section~\ref{sec:conclusion}
-concludes.
+describes the experimental protocol and reports the paired bootstrap
+results, and Section~\ref{sec:conclusion} concludes with limitations and
+a release pointer.

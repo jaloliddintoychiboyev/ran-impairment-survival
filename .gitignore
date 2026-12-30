@@ -72,6 +72,10 @@ mlruns/
 *.pth
 *.pt
 
+# Run logs (may contain local paths / usernames)
+results/*.log
+*.log
+
 # Secrets
 .env
 .env.*

@@ -1,34 +1,119 @@
-\section{Conclusion}
+\section{Discussion, Limitations, and Conclusion}
 \label{sec:conclusion}
 
+\subsection{Summary of Findings}
 We introduced a physics-bounded latent service-impairment filtering and
-multi-state inter-RAT survival framework for partially observed cellular
-networks. The framework retains RAT-fallback events that prior work
-filters out, bounds throughput predictions by a 3GPP~TS~38.306-anchored
-capacity envelope, and distills privileged PRB supervision from
-operational LTE and emulated O-RAN logs into a deployable UE-side
-inference model. Preliminary tabular baselines on Raca~4G reveal two
-regimes: (i)~binary early warning under the five-state taxonomy is
-near-saturated with gradient boosting (ROC-AUC $\approx 0.99$ on the
-unfiltered task, with XGBoost ECE as low as~$0.005$), and (ii)~the
-strictly predictive task that excludes currently-in-event rows is
-substantially harder (ROC-AUC $0.80$--$0.90$) with high per-fold
-variance on rare blackouts ($\pm 0.11$). This separation motivates
-the shift from aggregate binary metrics to per-cause competing-risks
-discrimination and calibration-aware scoring. On Raida~2020 we
-established a $+0.092$ ROC-AUC predictability ceiling between a
-UE-only student and a PRB-oracle random forest and showed that the
-vanilla $\mathrm{KL}(q_s\Vert\mathrm{sg}(q_t))$ posterior-matching
-LUPI VSSM recovers $\approx 4\%$ of that ceiling --- an honest
-negative result for the simplest distillation and a quantitative
-target for future privileged-information designs (richer teacher
-channels, hint-learning auxiliary PRB regression, and
-capacity-envelope regularization). \PENDING{Final LUPI VSSM
-competing-risks C-index and lead-time summary once seeded runs
-complete.}
+multi-state inter-RAT survival framework for partially observed
+cellular networks, together with a reproducible evaluation protocol
+on the Raida~2020 public LTE-A benchmark. Our principal findings
+are the following.
+\begin{enumerate}
+    \item \emph{Forward-KL LUPI distillation of gNB-side scheduler
+    state yields a detectable but operationally negligible lift on
+    Raida~2020.} The paired 10-seed trace-level bootstrap gives a
+    LUPI\,$-$\,student ROC-AUC delta of $+0.003$ with a 95\% CI of
+    $[+0.001, +0.005]$ (Table~\ref{tab:raida_lupi}). PR-AUC and Brier
+    deltas cross zero.
+    \item \emph{Both configurations are badly miscalibrated relative
+    to the base-rate predictor.} Brier skill is $-0.985$ for the
+    student and $-0.985$ for LUPI, so raw probability outputs are
+    approximately twice as badly calibrated as always predicting the
+    prevalence. AUC-based evaluation alone is misleading on this
+    benchmark; post-hoc calibration (isotonic or Platt) is a
+    prerequisite for closed-loop deployment.
+    \item \emph{UE-side feature engineering and VSSM architecture
+    choice are the dominant sources of performance variance}, not
+    the LUPI distillation term. A random forest with 12 rolling-window
+    TBS features reaches ROC-AUC $0.622$ on the same label, well
+    above either VSSM configuration's $\approx 0.57$.
+\end{enumerate}
 
-Our strictly separated multi-dataset evaluation protocol and conflicting-sequence
-diagnostics provide a template for future predictability-aware work on
-cellular degradation alerting. Future extensions include integrating the
-latent impairment state with the actuation-aware causal recourse of our
-companion paper on O-RAN conflict management.
+\subsection{Why LUPI Gives Only a Marginal Benefit Here}
+Three plausible mechanisms account for the negligible transfer:
+(a)~the privileged channel is a single scalar PRB percentage, which
+carries less information than, e.g., per-UE scheduler decisions or
+HARQ feedback; (b)~the matched-architecture student receives only
+three raw UE inputs, limiting the capacity that the latent
+impairment state can usefully represent regardless of teacher
+supervision; and (c)~the forward-KL
+$\mathrm{KL}(\mathrm{sg}[q^T]\,\|\,q^S)$ distillation aligns
+\emph{posterior moments} at the state-space bottleneck, rather than
+transferring marginal information about the event label, which is
+what matters for downstream discrimination. Each of these is a
+concrete axis for future privileged-information designs.
+
+\subsection{Limitations}
+\begin{itemize}
+    \item \emph{Benchmark scope.} All LUPI quantitative claims are
+    grounded in Raida~2020. The dual-sided TelecomTS, Raca~5G,
+    Lumos5G, and ColO-RAN extensions are left to future work; we
+    report tabular results on Raca~4G only to anchor the
+    UE-only tabular ceiling.
+    \item \emph{Negligible delta.} The reported $+0.003$ ROC-AUC
+    lift, while statistically detectable with trace-level pairing, is
+    not operationally meaningful for alarm triggering at any
+    reasonable false-alarm budget. We therefore do not recommend
+    LUPI over UE-only models on this benchmark in deployment.
+    \item \emph{Calibration.} Brier skill below base rate indicates
+    severe miscalibration; a post-hoc calibration step (not included
+    in this paper) is required before the probabilities can be used
+    directly.
+    \item \emph{Horizon and interval censoring.} All results are
+    reported at $H = 10$ steps $= 5$~s at 500~ms sampling. The
+    competing-risks and semi-Markov formulations
+    (Section~\ref{sec:survival_heads}) are general, but the
+    empirical sweep over $H$ is left to future work.
+    \item \emph{Pseudo-trace construction.} The 30 Raida pseudo-traces
+    are contiguous chunks of the \texttt{pla.csv} stream; a
+    leave-one-cell-out protocol on the richer trace structures of
+    Raca~4G and TelecomTS is a natural follow-on.
+    \item \emph{No formal identifiability analysis.} The LUPI
+    transfer semantics are argued informally; a formal
+    identifiability or information-transfer bound is open.
+\end{itemize}
+
+\subsection{Reproducibility and Code Release}
+All training scripts (\texttt{scripts/run\_lupi\_raida.py},
+\texttt{scripts/run\_lupi\_raida\_multiseed.py},
+\texttt{scripts/bootstrap\_lupi\_raida.py}), the multi-seed
+prediction tables (\texttt{results/lupi\_raida\_predictions.csv},
+\texttt{results/lupi\_raida\_per\_seed.csv},
+\texttt{results/lupi\_raida\_paired\_bootstrap.csv}), and the model
+code (\texttt{src/models/lupi\_vssm.py},
+\texttt{src/models/survival.py}) will be released upon acceptance
+under an open-source license. The multi-seed experiment is
+checkpointed per seed and supports deterministic resume, so the
+full 10-seed table (Table~\ref{tab:raida_lupi}) is byte-reproducible
+from the provided random seeds on a single commodity laptop
+CPU within approximately five hours.
+
+\subsection{Declarations}
+\paragraph{Author contributions.}
+The author list and detailed contributions are listed on the title
+page; the corresponding author handles correspondence for this
+submission. All authors have reviewed the final manuscript.
+
+\paragraph{Funding.}
+No external funding supported this work beyond the authors' home
+institutions.
+
+\paragraph{Conflicts of interest.}
+The authors declare no competing financial or non-financial interests.
+
+\paragraph{Data availability.}
+The Raida~2020 trace is the publicly available operator release of
+Raida~\emph{et al.}~\cite{raida2020}; the Raca~4G LTE trace is the
+publicly available release of Raca~\emph{et al.}~\cite{raca2018}.
+No proprietary data is used.
+
+\subsection{Future Work}
+Beyond the calibration and benchmark-scope extensions above, two
+directions stand out. First, replacing the single privileged scalar
+with richer multi-channel scheduler telemetry (per-UE HARQ, buffer
+occupancy, scheduling-decision logs) and strengthening the LUPI
+transfer loss with auxiliary PRB regression under hint learning.
+Second, integrating the latent impairment state $z_t$ with the
+actuation-aware causal recourse framework of our companion paper
+on O-RAN xApp conflict management, so that early-warning predictions
+drive counterfactual-recourse interventions subject to the same
+semi-Markov physical-feasibility constraints introduced here.

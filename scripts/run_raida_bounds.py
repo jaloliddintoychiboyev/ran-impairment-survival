@@ -21,7 +21,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.data.raida_loader import load_pla, label_congestion, RaidaConfig, UE_OBSERVABLE
 from src.data import trace_grouped_folds
 
-ROOT = Path(r"C:\Users\surface\Documents\datasets\raida_2020")
+import os
+ROOT = Path(os.environ.get("RAIDA_ROOT", Path(__file__).resolve().parents[1] / "data" / "raida_2020"))
 OUT = Path(__file__).resolve().parents[1] / "results"
 OUT.mkdir(exist_ok=True)
 

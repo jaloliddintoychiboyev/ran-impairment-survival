@@ -18,7 +18,8 @@ from src.data.labels import label_corpus, LabelConfig
 from src.data.features import build_window_features
 from src.baselines.tabular import train_all, summarize
 
-ROOT = Path(r"C:\Users\surface\Documents\datasets\raca_4g\Dataset")
+import os
+ROOT = Path(os.environ.get("RACA_ROOT", Path(__file__).resolve().parents[1] / "data" / "raca_4g" / "Dataset"))
 OUT = Path(__file__).resolve().parents[1] / "results"
 OUT.mkdir(exist_ok=True)
 

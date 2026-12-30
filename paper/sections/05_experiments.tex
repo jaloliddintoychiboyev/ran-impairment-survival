@@ -1,84 +1,103 @@
 \section{Experimental Protocol}
 \label{sec:experiments}
 
-\subsection{Datasets (Strictly Separated Tracks, Never Pooled)}
-\begin{itemize}
-    \item \textbf{Real LTE with PRB Ground Truth.} Raida \emph{et al.}
-    \cite{raida2020}: 90 hours, over 600{,}000 samples at 500~ms
-    resolution with \texttt{pla.csv} and \texttt{pla\_prb.csv} PRB
-    percentages.
-    \item \textbf{Real Dual-Sided 5G.} TelecomTS~\cite{telecomts2025}:
-    18 KPIs recorded from both base station and UE device at 100~ms
-    resolution, with a documented time-alignment offset between the two
-    streams.
-    \item \textbf{Commercial Mobile Multi-RAT.} Raca 4G~\cite{raca2018}
-    with 135 traces separating Op A TCP from Op B cap-switched TCP and
-    YouTube traffic, Raca 5G~\cite{raca2020} with 83 files and
-    approximately 188{,}000 samples, and Lumos5G~\cite{lumos5g2020}.
-    \item \textbf{Longitudinal Drive Test.} Basit \emph{et al.}
-    \cite{basit2024predictability}: more than 1{,}000 km across three
-    U.S.\ operators.
-    \item \textbf{Emulated O-RAN Scheduler Control.} ColO-RAN
-    \cite{polese2022coloran}.
-    \item \textbf{Macro Cell-Level PM Check.} Live PM Dataset\_01
-    (Zenodo 17815388, CC BY 4.0, 25 BS LTE 2100~MHz and NR 1800~MHz,
-    15-minute timestamps).
-\end{itemize}
+\subsection{Datasets}
+Our primary benchmark is the Raida~\emph{et al.}~\cite{raida2020} public
+LTE-A trace: 90 hours, 641{,}071 samples at 500~ms resolution, with
+jointly collected gNB-side \texttt{prb\_utilization\_perc} available only
+to the privileged teacher branch. For supplementary tabular-baseline
+anchoring on an entirely UE-side dataset (no privileged channel), we
+use the Raca 4G LTE track~\cite{raca2018} with 135 traces separating
+Op~A TCP from Op~B cap-switched TCP and YouTube traffic. Extension
+to the dual-sided TelecomTS~\cite{telecomts2025}, Raca~5G~\cite{raca2020},
+Lumos5G~\cite{lumos5g2020}, Basit~\cite{basit2024predictability}, and
+ColO-RAN~\cite{polese2022coloran} tracks is listed as future work in
+Section~\ref{sec:conclusion}; all quantitative claims in this paper are
+grounded in the Raida~2020 and Raca~4G LTE tracks.
 
 \subsection{Baselines}
-Operational threshold rules, EWMA and last-value, tuned logistic
-regression, random forest, XGBoost, LightGBM, TCN, GRU, LSTM-attention,
-PatchTST, iTransformer, frozen and adapted TimeRAN~\cite{panitsas2026timeran},
-RA-MAT~\cite{ramat2025}, Chronos-2 residuals from KAC~\cite{kac2026}, and
-DS-RAN-XAP~\cite{marantis2026dsranxap}. A PRB-oracle upper bound is
-included where PRB ground truth is available.
+Three baseline families are reported. (i) \emph{Operational tabular
+baselines} on Raca~4G LTE: a mean-SNR cutoff rule, logistic regression,
+random forest, and XGBoost (Section~\ref{sec:prelim_results}). (ii) An
+\emph{UE-only random-forest baseline} on Raida~2020 with 12 rolling-window
+TBS features, and a \emph{PRB-oracle random forest} that additionally
+sees the privileged PRB channel (Table~\ref{tab:raida_bounds};
+these two quantify the feature-engineering ceiling and a PRB-oracle
+upper bound). (iii) A \emph{student-only VSSM} that matches the LUPI
+architecture with the privileged-information branch disabled
+(Section~\ref{sec:raida_lupi}). This is the paired baseline against
+which the LUPI delta is reported; it is the only architecture-matched
+comparison and is therefore the primary test of LUPI transfer.
 
 \subsection{Splitting Protocol}
-Outer GroupKFold by independent trace and contiguous time blocks with a
-purge gap of at least $W + H$ seconds between train and test. Nested
-inner tuning for hyperparameter selection. Multi-seed reporting with
-trace-cluster bootstrap 95\% confidence intervals. Non-overlapping block
-sensitivity analysis.
+Trace-grouped $k$-fold cross-validation ($k = 5$) with sequence-level
+purging: no sequence that overlaps a test trace is used for training.
+For the LUPI VSSM evaluation we additionally repeat the five-fold split
+for 10 random seeds, where each seed deterministically controls
+initialization, split assignment, and minibatch ordering. Student and
+LUPI variants share the per-seed random state, so for every fold the
+pair of models sees identical initialization and minibatch sequence ---
+the paired delta is therefore computed on strictly matched training
+trajectories. Confidence intervals on the paired LUPI\,$-$\,student
+delta come from a trace-level bootstrap with $B = 1000$ resamples over
+the 30 Raida pseudo-traces.
 
 \subsection{Metrics}
-\begin{itemize}
-    \item Area under the precision-recall curve (PR-AUC) and ROC-AUC with
-    95\% confidence intervals.
-    \item Brier score and expected calibration error (ECE).
-    \item Average relative error at 95th percentile (ARE95) and peak
-    average relative error at the 10th percentile (PARE10), following
-    \cite{basit2024predictability}.
-    \item Early-warning lead time at False Alarm Rate $\le 1\%$ and $\le 5\%$.
-    \item Negative flip rate on repeated predictions over the same trace.
-    \item Faithfulness of SHAP attributions against ground-truth PRB
-    where available.
-\end{itemize}
+We report ROC-AUC, PR-AUC, and Brier score across folds (mean~$\pm$~std
+across seeds for the LUPI evaluation). On Raida~2020 we additionally
+report \emph{Brier skill}, defined as
+$1 - \mathrm{Brier} / \mathrm{Brier}_{\mathrm{base}}$, where
+$\mathrm{Brier}_{\mathrm{base}} = p_{+}(1 - p_{+})$ is the Brier score
+of the base-rate constant predictor at prevalence~$p_{+}$. A negative
+Brier skill signals that the model's probabilities are worse than the
+trivial constant-prevalence predictor and require post-hoc calibration
+before deployment. For the Raca~4G tabular baselines we also report
+expected calibration error (ECE) and conventional precision / recall
+/ F1 at the operating threshold~0.5.
 
-\subsection{Ablation and Diagnostic Studies}
-\begin{itemize}
-    \item \emph{Capacity envelope.} Unconstrained vs.\ soft-bounded vs.\
-    PRB-oracle $g_\psi$.
-    \item \emph{LUPI mask fraction.} Vary the fraction of training samples
-    with $m_t = 1$ from 100\% to 10\%.
-    \item \emph{Teacher architecture.} Swap the teacher's PRB encoder
-    between an identity, a learned embedding, and a one-step MLP.
-    \item \emph{Event taxonomy.} Compare the five-state model against the
-    filtered binary in-RAT label.
-    \item \emph{Transfer direction.} Train on Raida~2020 PRB-supervised
-    data and transfer to Raca commercial traces, and vice versa.
-\end{itemize}
+\subsection{Label Conventions}
+\label{sec:labels}
+Three distinct binary labels are used across the experiments. We list
+them in Table~\ref{tab:labels} to avoid any confusion between
+section-level base rates.
+
+\begin{table}[t]
+\centering
+\caption{Binary labels used in this paper and the datasets / sections
+where they appear. The three labels differ in dataset, event scope,
+and whether the \emph{current-RAT} rows are retained in evaluation;
+they are \emph{not} alternative values of a single rate and their
+reported prevalences are not contradictions.}
+\label{tab:labels}
+\begin{tabular}{p{2.4cm}p{3.2cm}p{3.1cm}c}
+\toprule
+Label & Positive class & Where used & Prevalence \\
+\midrule
+$y^{\mathrm{legacy}}$ & Sustained in-RAT degradation only, filtered to currently-LTE rows
+& Table~\ref{tab:legacy_baselines_all}, Table~\ref{tab:legacy_baselines_radio}
+& $3.90\%$ \\
+$y^{\mathrm{multi}}_H$ & Any terminal event (Sustained-degradation $\cup$ Inter-RAT $\cup$ Blackout) within horizon $H$, \emph{all} rows retained
+& Table~\ref{tab:multi_event_binary}
+& Op~A $44$--$48\%$ \newline Op~B $33$--$40\%$ \\
+$y^{\mathrm{incident}}_H$ & Same as $y^{\mathrm{multi}}_H$ but restricted to Normal-state rows (currently-in-event rows removed)
+& Table~\ref{tab:pure_incident}, Table~\ref{tab:percause}
+& Op~A $2.3$--$9.0\%$ \newline Op~B $3.1$--$12.6\%$ \\
+$y_{\mathrm{cong}, H=10}$ & Raida~2020 congestion: PRB utilization $\ge 95\%$ sustained for $\ge 10$ samples, within 5~s
+& Table~\ref{tab:raida_bounds}, Table~\ref{tab:raida_lupi}
+& $10.94\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Preliminary Results: Legacy Tabular Baselines on Raca~4G}
 \label{sec:prelim_results}
 
 We first report a reproducible tabular baseline sweep on the Raca~4G
-LTE dataset~\cite{raca2018} to anchor the lower bound of the predictive
-ceiling before the LUPI variational state-space model is introduced.
-Event labels follow the five-state taxonomy of
-Section~\ref{sec:formulation}, with the positive class (Sustained
-in-RAT degradation $\cup$ Inter-RAT transition $\cup$ Black-out)
-constituting a mean of~3.90\% of samples across folds. Five-fold
-GroupKFold cross-validation is used with the purge gap of
+LTE dataset~\cite{raca2018}. Positive class in this subsection is the
+legacy label $y^{\mathrm{legacy}}$ (Table~\ref{tab:labels}): sustained
+in-RAT degradation only, evaluated on rows that are currently LTE.
+The resulting base rate is $3.90\%$. Five-fold GroupKFold
+cross-validation is used with the purge gap of
 Section~\ref{sec:experiments}.
 
 Table~\ref{tab:legacy_baselines_all} reports performance with the full
@@ -323,31 +342,36 @@ C-index Blackout                & $0.406 \pm 0.208$ \\
 \end{tabular}
 \end{table}
 
-\subsection{Predictability Bounds on Raida~2020 (Student vs.\ PRB-Oracle)}
-To size the LUPI opportunity before training the privileged VSSM
-transfer, we quantify how much a UE-side predictor can gain from
-privileged PRB utilization on the Raida~2020 track. We chunk the
-continuous \texttt{pla.csv} stream (641{,}071 samples at 500~ms) into
-30 contiguous pseudo-traces, label congestion as cell PRB
-utilization $\ge 95\%$ sustained for at least 10 samples ($\approx 5$~s),
-and predict $y_{\mathrm{cong},H=10}$ (congestion within 5~s). We train
-two matched random forests under five-fold trace-grouped CV: a
-\emph{Student} using only UE-observable TBS statistics (\texttt{tbs\_avg\_bits},
-\texttt{tbs\_max\_bits}, \texttt{sample\_duration\_ms}; 12 rolling
-features) and a \emph{PRB-oracle} using those features plus
-privileged \texttt{prb\_utilization\_perc} statistics (16 features
-total). The gap between the two is the ceiling that a LUPI student
-could in principle recover at inference time.
+\subsection{Random-Forest Reference on Raida~2020}
+\label{sec:raida_bounds_label}
+We first anchor the Raida~2020 benchmark with two random-forest
+references that bracket the role of UE-only feature engineering and
+of privileged PRB access respectively. We chunk the continuous
+\texttt{pla.csv} stream (641{,}071 samples at 500~ms) into 30 contiguous
+pseudo-traces, label congestion as cell PRB utilization $\ge 95\%$
+sustained for at least 10 samples ($\approx 5$~s), and predict
+$y_{\mathrm{cong},H=10}$ (congestion within 5~s). We train two matched
+random forests under five-fold trace-grouped CV: (i) a \emph{UE-only
+engineered-feature baseline} using 12 rolling-window TBS statistics
+derived from \texttt{tbs\_avg\_bits}, \texttt{tbs\_max\_bits}, and
+\texttt{sample\_duration\_ms}, and (ii) a \emph{PRB-oracle} using those
+12 features plus 4 rolling statistics of
+\texttt{prb\_utilization\_perc}.
 
-Table~\ref{tab:raida_bounds} shows a $+0.092$ ROC-AUC and $+0.060$
-PR-AUC gain from privileged PRB access. The student model is a
-non-trivial but weak early-warning signal (ROC-AUC
-$0.62 \pm 0.06$); the PRB-oracle approaches $0.71$ ROC-AUC with a
-$\approx 40\%$ relative PR-AUC improvement. This gap defines the
-realistic target for the privileged VSSM transfer: the fraction of
-the $+0.092$ ROC gap that distillation preserves when the PRB
-channel is masked at inference is the operational measure of LUPI
-transfer quality on Raida~2020.
+Table~\ref{tab:raida_bounds} reports a $+0.092$ ROC-AUC and $+0.060$
+PR-AUC gap between the two. This gap combines two distinct effects
+that we deliberately do \emph{not} conflate with the LUPI transfer
+target. First, it includes the contribution of \emph{feature
+engineering}: the random-forest UE-only baseline already uses 12
+engineered rolling features, whereas the VSSM student in
+Section~\ref{sec:raida_lupi} is deliberately held to the three raw
+UE inputs that the teacher branch also observes, to isolate the effect
+of the LUPI distillation term from feature-engineering confounds.
+Second, it includes the PRB-oracle contribution. Table~\ref{tab:raida_bounds}
+therefore functions as a sanity check that the privileged channel does
+carry non-trivial information on this benchmark; it does not define
+the LUPI transfer ceiling for an architecture-matched
+inference-time-UE-only student.
 
 \begin{table}[t]
 \centering
@@ -368,66 +392,92 @@ PRB-oracle (UE + PRB, 16 feats.)  & $\mathbf{0.715 \pm 0.045}$ & $\mathbf{0.203 
 \end{tabular}
 \end{table}
 
-\subsection{LUPI VSSM Transfer on Raida~2020 (Negative Result)}
-We next test whether the variational state-space distillation
-proposed in Section~\ref{sec:methodology} actually recovers the
-$+0.092$ ROC-AUC predictability gap identified in
-Table~\ref{tab:raida_bounds}. We train two matched VSSMs on the
-same 30 pseudo-traces (sequence length 40 samples, stride 20,
-10 epochs, $z$-dim $= 8$, GRU hidden $= 48$): a \emph{student-only}
-model with $u$-dim $= 0$ and an \emph{LUPI} model with
-$u$-dim $= 1$ where the teacher branch sees the privileged
-\texttt{prb\_utilization\_perc} channel and the student branch is
-trained to match the teacher posterior over $z$ via a $\mathrm{KL}(q_s
-\Vert \mathrm{sg}(q_t))$ distillation loss (weight $0.5$); at
-inference the student runs alone. UE features and the TBS
-reconstruction target are robustly standardized (median / IQR,
-clipped to $\pm 5\sigma$).
+\subsection{LUPI VSSM Transfer on Raida~2020: Paired Multi-Seed Evaluation}
+\label{sec:raida_lupi}
 
-Table~\ref{tab:raida_lupi} shows that the LUPI VSSM recovers
-\emph{none} of the $+0.092$ ROC-AUC headroom: student-only and
-LUPI agree to within $\pm 0.005$ on every metric, well inside
-the fold-level standard deviation. Two observations follow.
-\emph{First}, the VSSM backbone with only three raw UE features
-(TBS average, TBS max, sample duration) and no rolling-window
-aggregation underperforms the random-forest student on the same
-label (ROC-AUC $0.569$ vs.\ $0.622$); feature engineering, not
-architecture, explains most of the UE-side signal here.
-\emph{Second}, the predictability ceiling itself is genuine ---
-the PRB-oracle RF reaches ROC-AUC $0.715$ --- but the current
-$\mathrm{KL}(q_s \Vert \mathrm{sg}(q_t))$ posterior-matching loss
-on a scalar privileged channel does not bend the student decision
-boundary. This is an honest negative result for the vanilla VSSM
-distillation and motivates the richer privileged channels
-and stronger transfer losses (soft capacity-envelope regularization,
-auxiliary PRB regression under hint learning, and privileged-feature
-rolling statistics at the teacher) that we identify as the open
-research direction in Section~\ref{sec:conclusion}.
+We next test whether the variational state-space distillation proposed
+in Section~\ref{sec:methodology} transfers privileged PRB information
+into a UE-only inference-time student. We train two matched VSSMs on
+the same 30 pseudo-traces (sequence length 40 samples, stride 20,
+40 epochs, $z$-dim $= 8$, GRU hidden $= 48$): a \emph{student-only}
+model with $u$-dim $= 0$ and an \emph{LUPI} model with $u$-dim $= 1$
+where the teacher branch sees the privileged
+\texttt{prb\_utilization\_perc} channel. The student branch is trained
+to match the teacher posterior over $z$ via the forward-KL distillation
+loss $\mathrm{KL}(\mathrm{sg}[q^T]\,\Vert\,q^S)$ with weight $0.5$;
+at inference the student runs alone. UE features and the TBS
+reconstruction target are robustly standardized (median / IQR, clipped
+to $\pm 5\sigma$).
+
+\paragraph{Paired multi-seed protocol.} To address the limited
+statistical power of a single five-fold run, we repeat the full
+five-fold split for ten random seeds, shared between student and LUPI
+within each seed so that the pair of models sees identical weight
+initialization and minibatch ordering per fold. For each of the
+$10 \times 5$ fold-seeds, we save per-sequence predictions. We compute
+paired LUPI\,$-$\,student metric deltas per seed, then run a
+trace-level bootstrap with $B = 1000$ resamples over the 30 pseudo-traces
+to obtain 95\% confidence intervals on the across-seed mean delta. This
+protocol follows reviewer-suggested practice on multi-seed paired
+reporting and trace-grouped resampling.
+
+\paragraph{Result.} Table~\ref{tab:raida_lupi} reports per-seed means
+and the paired trace-level bootstrap. The LUPI student attains a
+ROC-AUC of $0.569 \pm 0.003$ versus $0.566 \pm 0.003$ for the
+student-only baseline; the paired delta is $+0.003$ with 95\% CI
+$[+0.001, +0.005]$. The confidence interval excludes zero, so the lift
+is statistically detectable, but the effect size is roughly an order
+of magnitude below what would be operationally relevant for closed-loop
+RAN control. PR-AUC and Brier deltas cross zero and are statistically
+indistinguishable from no transfer.
 
 \begin{table}[t]
 \centering
-\caption{Raida~2020 LUPI VSSM vs.\ student-only VSSM, five-fold
-trace-grouped mean~$\pm$~std, matched architecture and training
-schedule. The RF student / PRB-oracle bounds from
-Table~\ref{tab:raida_bounds} are repeated for reference.}
+\caption{Raida~2020 LUPI VSSM vs.\ student-only VSSM, 10-seed
+$\times$ 5-fold trace-grouped evaluation, mean~$\pm$~across-seed std.
+Paired trace-level bootstrap ($B=1000$) on LUPI\,$-$\,student delta.
+Brier skill is $1 - \mathrm{Brier} / \mathrm{Brier}_{\mathrm{base}}$
+against the base-rate predictor (base rate $= 0.1094$,
+$\mathrm{Brier}_{\mathrm{base}} = 0.0974$).}
 \label{tab:raida_lupi}
 \begin{tabular}{lccc}
 \toprule
-Configuration                     & ROC-AUC            & PR-AUC             & Brier \\
+Configuration                        & ROC-AUC            & PR-AUC             & Brier \\
 \midrule
-RF Student (UE only, 12 feats.)   & $0.622 \pm 0.058$  & $0.144 \pm 0.011$  & $0.094$ \\
-RF PRB-oracle (UE + PRB)          & $0.715 \pm 0.045$  & $0.203 \pm 0.013$  & $0.090$ \\
+Base rate predictor                  & $0.500$            & $0.109$            & $0.097$ \\
+VSSM student-only (3 UE, $u$-dim 0)  & $0.566 \pm 0.003$  & $0.127 \pm 0.001$  & $0.193 \pm 0.002$ \\
+VSSM LUPI (teacher sees PRB)         & $0.569 \pm 0.003$  & $0.129 \pm 0.001$  & $0.193 \pm 0.004$ \\
 \midrule
-VSSM student-only (3 UE, $u$-dim 0)       & $0.569 \pm 0.045$  & $0.130 \pm 0.019$  & $0.190$ \\
-VSSM LUPI (3 UE, teacher sees PRB)        & $0.573 \pm 0.036$  & $0.130 \pm 0.019$  & $0.209$ \\
+\textbf{Paired delta (LUPI $-$ student)} & $\mathbf{+0.003}$ & $+0.001$ & $-0.000$ \\
+\textbf{95\% bootstrap CI}               & $[+0.001, +0.005]$ & $[-0.001, +0.003]$ & $[-0.002, +0.002]$ \\
+\textbf{Excludes zero?}                  & \textbf{Yes}       & No                & No \\
 \midrule
-\textbf{Transfer gain (LUPI $-$ student)} & $\mathbf{+0.004}$  & $\mathbf{+0.000}$  & $+0.019$ \\
-\textbf{Fraction of oracle gap recovered} & $\mathbf{\approx 4\%}$ & $\approx 0\%$  & --- \\
+Brier skill (vs.\ base rate)             & \multicolumn{3}{c}{student $-0.986$, \ LUPI $-0.985$} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\PENDING{Raca~5G, Lumos5G, Basit~2024, TelecomTS, ColO-RAN, and
-Live PM Dataset\_01 tracks. Lead time at FAR $\le 1\%$ and $5\%$.
-Ablations: capacity envelope, LUPI mask fraction, hint-learning
-auxiliary PRB regression at the teacher.}
+\paragraph{Interpretation and limitations.} Three observations follow.
+\emph{First}, the headline operational finding of this paper is a
+statistically detectable but negligible benefit from forward-KL
+distillation of gNB-side scheduler state into a UE-only student under
+the matched-architecture protocol; we therefore do \emph{not} claim
+that LUPI solves the partial-observability problem on Raida~2020.
+\emph{Second}, both configurations have a Brier skill score of
+approximately $-0.98$ relative to the base-rate predictor, meaning the
+probability outputs are approximately twice as badly calibrated as a
+trivial "always predict the base rate" rule. The models' ranking
+quality (AUC) is detectably above chance, but the raw probabilities
+cannot be used directly as alarm triggers without post-hoc calibration
+(isotonic regression or Platt scaling), which we identify as required
+pre-processing before any closed-loop deployment.
+\emph{Third}, a separate feature-engineering baseline
+(Table~\ref{tab:raida_bounds}) using 12 rolling-window TBS statistics
+with a random forest reaches ROC-AUC $0.622$, which is
+$+0.056$ above the VSSM student's three-raw-feature result. This gap
+is a feature-engineering effect, not a LUPI ceiling, and it shows that
+the VSSM architecture by itself does not substitute for conventional
+rolling-window aggregation of UE telemetry. The combined research
+agenda --- richer UE-side feature extraction, better-calibrated
+survival outputs, and stronger privileged-information transfer losses
+--- is listed in Section~\ref{sec:conclusion}.
